@@ -221,8 +221,15 @@ public static class SchedulePlan
     /// 这条班次今天跑过没有。
     ///
     /// <para>
-    /// 判据是「同一台机器的同一个日历日」：<see cref="RuleDefinition.LastFiredAt"/> 里存的是本地时间，
-    /// 所以用 <c>now.LocalDateTime.Date</c> 比，而不是 UTC 日——跨时区比出来的「今天」和用户看到的不一样。
+    /// 判据是「同一个钟面日」：<see cref="RuleDefinition.LastFiredAt"/> 记的是写的那一刻它自己的
+    /// 钟面（<see cref="MarkFired"/> 用 <c>now.ToString</c>），所以这里也必须拿同一个钟面去比，
+    /// 即 <c>now.DateTime.Date</c>。
+    ///
+    /// <para>
+    /// 曾经写的是 <c>now.LocalDateTime.Date</c>——那是「这台机器的本地日」。两者在本机一致，
+    /// 但机器时区和传进来的 offset 不同时就对不上：CI 容器是 UTC，测试里构造的是 +08 的时间，
+    /// 于是刚记下的「今天 02:00」被算成了昨天，本地全绿、CI 红。
+    /// </para>
     /// </para>
     /// </summary>
     public static bool HasRunToday(ScheduleRow? row, DateTimeOffset now) =>
@@ -238,7 +245,7 @@ public static class SchedulePlan
             return false;
         }
 
-        return at.Date == now.LocalDateTime.Date;
+        return at.Date == now.DateTime.Date;
     }
 
     /// <summary>「今天 02:00 跑过了」这种一行字。没跑过就是空串，界面不显示。</summary>

@@ -191,6 +191,35 @@ public sealed class SchedulePlanTests
     }
 
     [Fact]
+    public void 写入和比较用同一套钟面_跟机器时区无关()
+    {
+        // 这条钉的就是 2026-12-06 那次 CI 红：MarkFired 记的是传进来那一刻它自己的钟面，
+        // HasRunToday 以前却去比 now.LocalDateTime（这台机器的本地日）。本机是 +08、测试数据
+        // 也是 +08，两种写法永远得出同一个答案，所以本地跑多少遍都发现不了；CI 容器是 UTC
+        // 才翻车。要在这里复现，就必须造一个「钟面日 ≠ 机器本地日」的时刻。
+        //
+        // 做法：先取本机今天 00:30 那个瞬间，再把同一个瞬间换算成 -14 小时的钟面表达。
+        // 同一瞬间、两种字面：钟面日是昨天，机器本地日是今天。旧写法拿"机器本地日"去比，
+        // 必然把刚记下的一条判成"不是今天"；新写法两边都用钟面，答案才稳定。
+        // -14 小时是能表达的极端 offset，任何机器时区（-12..+14）下钟面日都会退到昨天，
+        // 所以这条测试在哪台机器上都一样，不依赖本机时区。
+        TimeSpan machine = TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 6, 0, 30, 0));
+        var localToday = new DateTimeOffset(2026, 12, 6, 0, 30, 0, machine);
+        DateTimeOffset skewed = localToday.ToOffset(TimeSpan.FromHours(-14));
+
+        Assert.NotEqual(localToday.Date, skewed.Date);
+
+        RuleDefinition rule = Shift("custom-tz", "11:00", true, RuleActionKind.StartRun);
+        SchedulePlan.MarkFired(rule, skewed);
+
+        Assert.Equal("2026-12-05T02:30", rule.LastFiredAt);
+        Assert.True(SchedulePlan.HasRunToday(rule.LastFiredAt, skewed));
+
+        // 隔一天同一时刻就不算今天了——证明上面那条不是恒真。
+        Assert.False(SchedulePlan.HasRunToday(rule.LastFiredAt, skewed.AddDays(1)));
+    }
+
+    [Fact]
     public void 昨天跑过的不算今天()
     {
         RuleDefinition rule = Shift("custom-1", "02:00", true, RuleActionKind.StartRun);
