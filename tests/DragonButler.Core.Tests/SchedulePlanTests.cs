@@ -212,7 +212,10 @@ public sealed class SchedulePlanTests
         RuleDefinition rule = Shift("custom-tz", "11:00", true, RuleActionKind.StartRun);
         SchedulePlan.MarkFired(rule, skewed);
 
-        Assert.Equal("2026-12-05T02:30", rule.LastFiredAt);
+        // 钟面字面是「这个瞬间换成 -14 时区怎么说」，随机器时区而变（+08 上是 02:30，
+        // UTC 上是 10:30），所以这里算出来比，不写死。写死过一次，CI 又红了一次。
+        Assert.Equal(skewed.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            rule.LastFiredAt);
         Assert.True(SchedulePlan.HasRunToday(rule.LastFiredAt, skewed));
 
         // 隔一天同一时刻就不算今天了——证明上面那条不是恒真。
