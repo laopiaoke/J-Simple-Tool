@@ -131,10 +131,21 @@ public static class SchedulePlan
     /// </summary>
     public static string DescribeSummary(IEnumerable<ScheduleRow>? rows)
     {
-        var list = (rows ?? Enumerable.Empty<ScheduleRow>()).Where(r => r.Enabled).ToList();
-        if (list.Count == 0) return "还没有排班。";
+        var all = (rows ?? Enumerable.Empty<ScheduleRow>()).ToList();
+        var list = all.Where(r => r.Enabled).ToList();
+
+        // 「一个都没排」和「排了但都关着」是两件事，不能都说「还没有排班。」——
+        // 下面的表照着 all 渲染，用户眼睛看得见那几行，摘要却说没有，等于自打嘴巴。
+        if (all.Count == 0) return "还没有排班。";
+        if (list.Count == 0)
+        {
+            string off = string.Join(" · ", all.Select(r => r.Time));
+            return all.Count == 1 ? $"排了 1 个点，现在关着：{off}" : $"排了 {all.Count} 个点，现在都关着：{off}";
+        }
+
         string times = string.Join(" · ", list.Select(r => r.Time));
-        return $"今晚 {list.Count} 个点：{times}";
+        string tail = all.Count > list.Count ? $"（另有 {all.Count - list.Count} 个关着）" : "";
+        return $"今晚 {list.Count} 个点：{times}{tail}";
     }
 
     /// <summary>新班次的标识。用 <c>custom-N</c>，不和内置的 <c>daily-run</c> / <c>builtin-shutdown</c> 撞。</summary>
