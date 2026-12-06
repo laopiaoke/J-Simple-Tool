@@ -2,7 +2,7 @@
 
 A small tool I made for myself. I use it, and it was fun to build.
 
-It does three things: starts a BetterGI one-dragon run on schedule, shuts the PC down afterwards (with a 60-second window to call it off), and mutes the sound and turns the screen off while it runs.
+It does three things: starts a BetterGI one-dragon run on schedule, shuts the PC down afterwards (you get a window to call it off), and mutes the sound and turns the screen off while it runs.
 
 To use it, grab the latest package from [Releases](https://github.com/laopiaoke/J-Simple-Tool/releases), unzip it, and double-click `JSimpleTool.exe`. The bundled readme (Chinese) covers the details.
 
