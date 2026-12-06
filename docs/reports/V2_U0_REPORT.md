@@ -201,6 +201,35 @@ SWITCH ok
 
 ---
 
+### CI 包真实下载核对
+
+分支 ui-preview 手动触发了一次 CI（gh workflow run build.yml --ref ui-preview）：
+[run 47631940620](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47631940620) → conclusion=success，
+构建与验收 与 2 程序包（可下载） 两个 job 绿，打包与发布 按预期 skip（分支不是 tag）。
+
+下载用的是仓库自带的 scripts/download-ci-artifact.ps1（curl + 断点续传），**不是浏览器点**：
+
+| 项 | CI 产物（jsimpletool-v2-184） | 本地打包 |
+|---|---|---|
+| 压缩包 | 66,939,953 B | 66,792,044 B |
+| 解出来的 exe | 72,379,151 B | 72,391,062 B |
+| exe SHA256 | 89AE33117103F6258526BE0CDE054BA78D98D2297725391B0D9D03F8F2F84D1A |  37291073900546835991630ECC084E55A2C1FB4A64000139D6E6617BCB0560B |
+| FileVersion | 0.2.0.0 | 0.2.0.0 |
+| ProductVersion | 0.2.0+7ac4e240… | 0.2.0+7ac4e240… |
+| ProductName | J的简单工具 | J的简单工具 |
+| 怎么用.txt | 15,226 B，SHA256 6C0F7B0D… | 15,226 B，同前 |
+
+下载耗时 **7 分 31 秒 / 66,939,953 B（平均 167 KB/s）**，比 S1 那次的 251 KB/s 慢，和之前测到的
+「国际链路 34–58 KB/s 起步、偶尔能上 1.5 MB/s」是同一类抖动，不是这次改动带来的。
+
+CI 包里的 exe 也真跑了两下：
+
+- --ui-preview C → UIA 读到 wins=Preview_Window，窗口真起来了；
+- --mute-read → exit=0，输出 muted=False 音量=40% 原始=0.4。
+
+exe 与本地差 11,911 B、zip 差 147,909 B，来源是两边 publish 的确定性差异（S1、N1 两次都是同一量级，
+12,081 / 12,115 B），版本号与文本文件逐字节一致。
+
 ## 四 跑起来是什么样
 
 ### 头部一句能说清「接下来会发生什么」
