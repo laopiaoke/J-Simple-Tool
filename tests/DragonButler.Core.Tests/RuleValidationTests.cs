@@ -88,6 +88,47 @@ public sealed class RuleValidationTests
     }
 
     [Fact]
+    public void 到点只静音不跑_没人负责恢复_被拦住()
+    {
+        RuleCheck check = RuleValidator.Check(
+            Rule("lonely-mute", RuleTriggerKind.AtTime, true, "03:30", RuleActionKind.Mute));
+
+        Assert.False(check.Ok);
+        Assert.Equal(RuleValidator.OrphanState, check.Message);
+        // 提示得说清楚该怎么办，不能只说不许。
+        Assert.Contains("开跑一条龙", check.Message);
+    }
+
+    [Fact]
+    public void 到点只关屏不跑_没人负责点亮_被拦住()
+    {
+        RuleCheck check = RuleValidator.Check(
+            Rule("lonely-screen", RuleTriggerKind.AtTime, true, "03:30", RuleActionKind.ScreenOff));
+
+        Assert.False(check.Ok);
+        Assert.Equal(RuleValidator.OrphanState, check.Message);
+    }
+
+    [Fact]
+    public void 静音跟着开跑一起排_放行()
+    {
+        RuleCheck check = RuleValidator.Check(
+            Rule("mute-then-run", RuleTriggerKind.AtTime, true, "03:30",
+                RuleActionKind.Mute, RuleActionKind.StartRun));
+
+        Assert.True(check.Ok);
+        Assert.Equal("", check.Message);
+    }
+
+    [Fact]
+    public void 新增动作只给开跑一条龙_不给人排不出恢复的班()
+    {
+        // 下拉里多一个「静音」，用户就能排出一条到点静音、这一晚再没人打开的班。
+        // 这一条钉的是「能选的动作 = 不会把机器留在坏状态的动作」。
+        Assert.Equal(new[] { RuleActionKind.StartRun }, SchedulePlan.EditableActions);
+    }
+
+    [Fact]
     public void 时间读不出来_被拦住且给出写法()
     {
         RuleCheck check = RuleValidator.Check(
