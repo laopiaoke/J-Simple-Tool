@@ -166,7 +166,10 @@ internal static class SchedulePanel
         refresh = () =>
         {
             DailySchedule schedule = runner.Schedule;
-            next.Text = schedule.Enabled ? runner.DescribeNext() : "定时已取消。";
+            // v2 / S1：这一块只回答「内置那条每天几点跑」，不回答整张表上最早的点。
+            // 排班表里加了 05:00 之后，这里若显示全场最早，用户会以为
+            // 自己的「每天几点跑」被改了。
+            next.Text = schedule.Enabled ? runner.DescribeBuiltInNext() : "定时已取消。";
             next.Foreground = schedule.Enabled ? Good : Dim;
             if (schedule.Enabled) box.Text = DailySchedule.Format(schedule.Time);
 

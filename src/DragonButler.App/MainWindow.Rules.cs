@@ -45,27 +45,73 @@ public partial class MainWindow
         {
             // 留痕进定时那张卡原有的记录区（最多 5 条，和以前「到点了…」那些行挨着）。
             SchedulePanel.Note(record.ToLine());
+
+            // v2 / S1：真跑过就记一笔，排班表上「今天 02:00 跑过」读的就是它。
+            //
+            // 必须落盘。引擎那边写不了（设置是每拍从文件读的，写在对象上下一拍就没了），
+            // 所以在这里补：读一遍设置、标上时间、存回去。
+            // 前提条件拦下的不算——那时一个动作都没做，记成「跑过」就是骗人。
+            if (record.Started) RememberFired(record.RuleId, record.At);
+
             _scheduleRefresh?.Invoke();
+            _scheduleBoardRefresh?.Invoke();
         };
 
         return _rules;
     }
 
     /// <summary>
-    /// 定时到点：把这一刻交给规则引擎，由它决定该做什么。
+    /// 把「这条规则刚跑过」写进设置文件。
     ///
     /// <para>
-    /// 规则表里没有可用规则时引擎会留一条「没有匹配的规则」——这正是我们要的：
-    /// 用户把定时关掉之后到点了什么都不该发生，但也别静默，记录里得有一行。
+    /// 单独一段而不是塞在事件处理里：写盘失败（磁盘满、文件被占）时只该少一行标记，
+    /// 不该让整个留痕链断掉，所以整段吞掉异常并记一条日志。
     /// </para>
     /// </summary>
-    private void FireScheduleRules()
+    private void RememberFired(string ruleId, DateTimeOffset at)
+    {
+        if (string.IsNullOrEmpty(ruleId)) return;
+
+        try
+        {
+            ShellSettings settings = _store.Load();
+            RuleSeed.Normalize(settings);
+            RuleDefinition? rule = SchedulePlan.Find(settings.Rules, ruleId);
+            if (rule == null) return;
+
+            SchedulePlan.MarkFired(rule, at);
+            _store.Save(settings);
+        }
+        catch (Exception ex)
+        {
+            UiDiagnostics.Trace("排班表：记「今天跑过」失败 " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 到点：只让规则引擎跑**这一条**。
+    ///
+    /// <para>
+    /// 注意这里是「这一条」而不是「这一刻所有到点的」。班次表逐条交出来，
+    /// 一次只放一条进去，理由是同一条链上还有「上一趟还在跑就跳过」的判断——
+    /// 三条一起放进去，第二条必然被判成忙、留一行「跳过」，而其实它只是排在后面。
+    /// </para>
+    ///
+    /// <para>
+    /// 传进来的是标识而不是规则对象：班次表里的那份是上一次排期时读的，
+    /// 用户可能刚把它删了或者关掉。以设置文件里那一份为准。
+    /// </para>
+    /// </summary>
+    private void FireScheduleRules(string ruleId)
     {
         ShellSettings settings = _store.Load();
         RuleSeed.Normalize(settings);
 
+        RuleDefinition? rule = SchedulePlan.Find(settings.Rules, ruleId);
+        if (rule == null || !rule.Enabled) return;
+
         RuleEngine engine = EnsureRules();
-        engine.Rules = settings.Rules;
+        engine.Rules = new List<RuleDefinition> { rule };
         engine.Fire(RuleTriggerKind.AtTime, DateTimeOffset.Now);
     }
 
@@ -121,8 +167,15 @@ public partial class MainWindow
                 case RuleActionKind.StartRun:
                     // 定时那一条走「定时开跑」；别的触发（将来手动 / 一条龙结束）
                     // 走普通开跑，留痕里不会写「定时触发」这种不对的话。
+                    //
+                    // v2 / S1：内置那条不传名字，让它照旧写「每天 02:00」；
+                    // 排班表里自己加的班次传名字，否则三条都写「每天 02:00」，
+                    // 用户看不出是哪一条开的。
                     return context.Trigger == RuleTriggerKind.AtTime
-                        ? _owner.StartDragonBySchedule()
+                        ? _owner.StartDragonBySchedule(
+                            string.Equals(context.RuleId, RuleSeed.DailyRunId, StringComparison.OrdinalIgnoreCase)
+                                ? null
+                                : context.RuleName)
                         : _owner.StartDragonByManualRule();
 
                 case RuleActionKind.Mute:

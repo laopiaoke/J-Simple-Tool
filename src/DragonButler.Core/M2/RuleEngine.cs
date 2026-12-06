@@ -271,6 +271,12 @@ public sealed class RuleEngine
         var steps = new List<string>();
         bool anyFailed = false;
 
+        // v2 / S1 判定：这里**不**写「今天跑过」的标记。
+        //
+        // 试过在引擎里写，问题是这样一来那条记录只活在这个对象上：设置是从文件读的，
+        // 下一拍读出来的是另一个实例，标记立刻消失——界面上「今天已跑」永远不出现。
+        // 要让它留住只能落盘，而落盘需要 store，引擎不该认识它。
+        // 所以标记由调用方在拿到 Recorded 之后落到设置文件里，见 MainWindow.Rules.cs。
         var context = new RuleActionContext(job.Rule.Trigger?.Kind ?? RuleTriggerKind.Manual, job.Rule.Id, job.Rule.Name, job.Verdict);
 
         foreach (RuleAction action in job.Rule.Actions)
