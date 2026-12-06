@@ -115,10 +115,43 @@ public sealed class SchedulePlanTests
             Shift("custom-3", "04:00", false, RuleActionKind.Mute),
         });
 
-        Assert.Equal("今晚 2 个点：02:00 · 03:30", SchedulePlan.DescribeSummary(rows));
+        // custom-3（04:00）是关着的，行照样画在表上，所以要顺带交代一句还有几个关着；
+        // 只说「今晚 2 个点」会让用户以为自己少了一行。
+        Assert.Equal("今晚 2 个点：02:00 · 03:30（另有 1 个关着）", SchedulePlan.DescribeSummary(rows));
         Assert.Equal("还没有排班。", SchedulePlan.DescribeSummary(Array.Empty<ScheduleRow>()));
     }
 
+    [Fact]
+    public void 排了但全关着_摘要不能说还没有排班()
+    {
+        // 表照着 Rows 渲染（关着的也画出来），摘要不能只数开着的那些——
+        // 否则屏幕上明明有一行 02:00，摘要却写「还没有排班。」，自相矛盾。
+        var rows = new List<ScheduleRow>
+        {
+            new("daily-run", "每天定时跑一条龙", "02:00", false,
+                new List<RuleActionKind> { RuleActionKind.StartRun }, false, ""),
+        };
+
+        Assert.Equal("排了 1 个点，现在关着：02:00", SchedulePlan.DescribeSummary(rows));
+
+        rows.Add(new("custom-1", "自定义", "03:30", false,
+            new List<RuleActionKind> { RuleActionKind.StartRun }, true, ""));
+        Assert.Equal("排了 2 个点，现在都关着：02:00 · 03:30", SchedulePlan.DescribeSummary(rows));
+    }
+
+    [Fact]
+    public void 有一部分关着_摘要要点出还有几个关着()
+    {
+        var rows = new List<ScheduleRow>
+        {
+            new("daily-run", "每天定时跑一条龙", "02:00", true,
+                new List<RuleActionKind> { RuleActionKind.StartRun }, false, ""),
+            new("custom-1", "自定义", "03:30", false,
+                new List<RuleActionKind> { RuleActionKind.StartRun }, true, ""),
+        };
+
+        Assert.Equal("今晚 1 个点：02:00（另有 1 个关着）", SchedulePlan.DescribeSummary(rows));
+    }
     [Fact]
     public void 同一分钟同样的动作要拦住()
     {
