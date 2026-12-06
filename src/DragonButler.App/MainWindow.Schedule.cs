@@ -1,9 +1,11 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using DragonButler.App.M1;
 using DragonButler.Core;
 using DragonButler.Core.M1;
+using DragonButler.Core.M2;
 
 namespace DragonButler.App;
 
@@ -141,6 +143,10 @@ public partial class MainWindow
         // 两趟同时开会在同一台判定机上互相覆盖留痕。
         _schedule.BusyCheck = () => _bgi?.IsRunning == true;
 
+        // v2 / U0：忙的时候问一句「跳过还是继续」，答案进留痕。
+        // 以前是默默跳过——用户第二天只看到「跳过」，不知道当时能不能选。
+        _schedule.BusyAsk = AskBusyAtDue;
+
         // v2 / M2：到点不再直接开跑，先问规则表「这个点该做什么」。
         // v2 / S1：班次表逐条交出来，一次只让引擎跑那一条（见 FireScheduleRules）。
         _schedule.Fire += rule => FireScheduleRules(rule.Id);
@@ -259,9 +265,19 @@ public partial class MainWindow
         return null;
     }
 
+    /// <summary>
+    /// 到点了但上一趟还在跑：弹一句问用户，答案原样交给
+    /// <see cref="BusyAtDue"/> 判定。
+    ///
+    /// <para>
+    /// 从 <see cref="EnsureSchedule"/> 里拆出来，只因为那一段已经写了不少注释，
+    /// 再塞逻辑进去会看不清「哪句是判定、哪句是弹框」。
+    /// </para>
+    /// </summary>
+    private static bool? AskBusyAtDue(string question) => BusyAsk.Ask(question);
+
     /// <summary>造出「定时启动」那一块，并把它接进当前的刷新链。</summary>
-    private UIElement BuildScheduleSection()
-    {
+    private UIElement BuildScheduleSection()    {
         ScheduleRunner runner = EnsureSchedule();
         UIElement section = SchedulePanel.Build(runner, out Action refresh);
         _scheduleRefresh = () =>
