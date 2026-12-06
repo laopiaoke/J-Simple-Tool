@@ -28,11 +28,14 @@ namespace DragonButler.App.M1;
 /// </summary>
 internal static class ScheduleBoard
 {
-    private static readonly Brush Primary = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF4));
-    private static readonly Brush Secondary = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x99));
-    private static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0x6E, 0x74, 0x7E));
-    private static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xE0, 0x8C, 0x3A));
-    private static readonly Brush Good = new SolidColorBrush(Color.FromRgb(0x5C, 0xB8, 0x7A));
+    // v2 / U1：颜色不再各自 new 一份，统一指向 ThemePalette 里的唯实例。
+    // 切主题时只改那些 SolidColorBrush 的 Color，这里抓着的引用一直有效。
+    private static Brush Primary => DragonButler.App.Theme.ThemePalette.TextPrimary;
+    private static Brush Secondary => DragonButler.App.Theme.ThemePalette.TextSecondary;
+    private static Brush Dim => DragonButler.App.Theme.ThemePalette.TextDim;
+    private static Brush Warn => DragonButler.App.Theme.ThemePalette.Warn;
+    private static Brush Bad => DragonButler.App.Theme.ThemePalette.Bad;
+    private static Brush Good => DragonButler.App.Theme.ThemePalette.Good;
 
     /// <summary>
     /// 动作下拉里只有「开跑一条龙」。
@@ -107,9 +110,9 @@ internal static class ScheduleBoard
             Height = 28,
             FontSize = 12,
             TextAlignment = TextAlignment.Center,
-            Background = new SolidColorBrush(Color.FromRgb(0x22, 0x2A, 0x35)),
+            Background = DragonButler.App.Theme.ThemePalette.InputBg,
             Foreground = Primary,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x35, 0x3F, 0x4D)),
+            BorderBrush = DragonButler.App.Theme.ThemePalette.InputBorder,
         };
         AutomationProperties.SetAutomationId(newTime, "Shift_NewTime");
         AutomationProperties.SetName(newTime, "新班次的时间（HH:mm）");
@@ -290,7 +293,7 @@ internal static class ScheduleBoard
         {
             var card = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x22, 0x2A, 0x35)),
+                Background = DragonButler.App.Theme.ThemePalette.InputBg,
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(0, 4, 0, 0),
@@ -309,9 +312,9 @@ internal static class ScheduleBoard
                     Height = 26,
                     FontSize = 12,
                     TextAlignment = TextAlignment.Center,
-                    Background = new SolidColorBrush(Color.FromRgb(0x1B, 0x22, 0x2C)),
+                    Background = DragonButler.App.Theme.ThemePalette.AltCard,
                     Foreground = Primary,
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0x35, 0x3F, 0x4D)),
+                    BorderBrush = DragonButler.App.Theme.ThemePalette.InputBorder,
                     VerticalContentAlignment = VerticalAlignment.Center,
                 };
                 AutomationProperties.SetAutomationId(box, "Shift_Time_" + row.RuleId);
@@ -422,6 +425,7 @@ internal static class ScheduleBoard
     {
         var b = new Button
         {
+            Style = (Style)System.Windows.Application.Current.FindResource("PanelButton"),
             Content = text,
             Height = 26,
             Padding = new Thickness(10, 0, 10, 0),

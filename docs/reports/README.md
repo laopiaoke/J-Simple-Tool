@@ -1,5 +1,5 @@
 
-| [`V2_U0_REPORT.md`](V2_U0_REPORT.md) | v2 U0 界面风格四选一样稿 |# 版本交付报告
+# 版本交付报告
 
 本目录存放各版本的交付与验收报告。新版本交付报告统一按 `V<版本号>_REPORT.md`（例如 `V146_REPORT.md`）放在本目录下，不要放在仓库根目录。
 
@@ -34,5 +34,6 @@
 | [`V2_N1B2_REPORT.md`](V2_N1B2_REPORT.md) | v2 N1-补2 README 收成自用小工具的样子 |
 | [`V2_S1_REPORT.md`](V2_S1_REPORT.md) | v2 S1 排班表：多个到点班次，数据全来自规则表 |
 | [`V2_U0_REPORT.md`](V2_U0_REPORT.md) | v2 U0 界面风格四选一样稿 |
+| [`V2_U1_REPORT.md`](V2_U1_REPORT.md) | v2 U1 深色默认 + 浅色可选，主题即时切换 |
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。

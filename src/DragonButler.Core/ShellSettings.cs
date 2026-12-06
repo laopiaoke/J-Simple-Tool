@@ -158,6 +158,23 @@ public sealed class ShellSettings
 
     /// <summary>规则表格式版本。本版写 1，暂不读——留给以后改结构时分流。</summary>
     public int RulesVersion { get; set; } = M2.RuleSeed.CurrentVersion;
+
+    /// <summary>
+    /// 界面主题（v2 / U1）：深色 / 浅色 / 跟随系统。默认深色。
+    ///
+    /// <para>
+    /// 存的是字符串（<c>"dark"</c> / <c>"light"</c> / <c>"system"</c>）而不是枚举数字，
+    /// 理由写在 <see cref="ThemeResolver.ToSetting"/> 上：往枚举中间插值不该改变
+    /// 老设置文件里那个值的含义。
+    /// </para>
+    ///
+    /// <para>
+    /// 默认深色是用户挑的：原话是「我不喜欢白底黑字太亮了」。
+    /// 老设置文件里没有这个键，读出来是空串，<see cref="ThemeResolver.Parse"/> 会把它
+    /// 兜成深色——升级之后不会突然变成亮的。
+    /// </para>
+    /// </summary>
+    public string Theme { get; set; } = "";
 }
 
 /// <summary>

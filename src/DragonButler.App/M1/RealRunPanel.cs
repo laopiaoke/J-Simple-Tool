@@ -18,12 +18,14 @@ namespace DragonButler.App.M1;
 /// </summary>
 internal static class RealRunPanel
 {
-    private static readonly Brush Primary = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF4));
-    private static readonly Brush Secondary = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x99));
-    private static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0x6E, 0x74, 0x7E));
-    private static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xE0, 0x8C, 0x3A));
-    private static readonly Brush Bad = new SolidColorBrush(Color.FromRgb(0xD8, 0x5C, 0x5C));
-    private static readonly Brush Good = new SolidColorBrush(Color.FromRgb(0x5C, 0xB8, 0x7A));
+    // v2 / U1：颜色不再各自 new 一份，统一指向 ThemePalette 里的唯实例。
+    // 切主题时只改那些 SolidColorBrush 的 Color，这里抓着的引用一直有效。
+    private static Brush Primary => DragonButler.App.Theme.ThemePalette.TextPrimary;
+    private static Brush Secondary => DragonButler.App.Theme.ThemePalette.TextSecondary;
+    private static Brush Dim => DragonButler.App.Theme.ThemePalette.TextDim;
+    private static Brush Warn => DragonButler.App.Theme.ThemePalette.Warn;
+    private static Brush Bad => DragonButler.App.Theme.ThemePalette.Bad;
+    private static Brush Good => DragonButler.App.Theme.ThemePalette.Good;
 
     /// <summary>
     /// 造出整块正文。<paramref name="attach"/> 是「换一个进程去盯」的入口，
@@ -212,6 +214,7 @@ internal static class RealRunPanel
         var b = new Button
         {
             Content = text,
+            Style = (Style)System.Windows.Application.Current.FindResource("PanelButton"),
             Height = 34,
             HorizontalAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(14, 0, 14, 0),

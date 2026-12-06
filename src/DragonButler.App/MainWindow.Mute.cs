@@ -26,10 +26,6 @@ namespace DragonButler.App;
 /// </summary>
 public partial class MainWindow
 {
-    private static readonly Brush MutePrimary = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF4));
-    private static readonly Brush MuteSecondary = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x99));
-    private static readonly Brush MuteDim = new SolidColorBrush(Color.FromRgb(0x6E, 0x74, 0x7E));
-    private static readonly Brush MuteGood = new SolidColorBrush(Color.FromRgb(0x5C, 0xB8, 0x7A));
 
     /// <summary>静音这件事的执行者。整窗生命周期内只建一次。</summary>
     private MuteRunner? _mute;
@@ -116,7 +112,7 @@ public partial class MainWindow
             Text = "一条龙运行时静音",
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = MutePrimary,
+            Foreground = Theme.ThemePalette.TextPrimary,
         };
         host.Children.Add(title);
 
@@ -125,7 +121,7 @@ public partial class MainWindow
             Text = "开跑的时候把电脑声音关掉，结束再照原样恢复——半夜挂机不吵人。"
                  + "恢复的是开跑前的状态：开跑前本来就静着音，结束之后仍然是静音。",
             FontSize = 11,
-            Foreground = MuteSecondary,
+            Foreground = Theme.ThemePalette.TextSecondary,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 18,
             Margin = new Thickness(0, 6, 0, 10),
@@ -135,8 +131,8 @@ public partial class MainWindow
         // 运行中一眼能看出「现在是管家把声音关了」。这条常驻，不静音时藏起来。
         var bar = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x22)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x5A, 0x4A, 0x2A)),
+            Background = DragonButler.App.Theme.ThemePalette.NoticeWarnBg,
+            BorderBrush = DragonButler.App.Theme.ThemePalette.NoticeWarnBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
             Padding = new Thickness(10, 8, 10, 8),
@@ -146,7 +142,7 @@ public partial class MainWindow
         var barText = new TextBlock
         {
             FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x8C, 0x3A)),
+            Foreground = DragonButler.App.Theme.ThemePalette.Warn,
             TextWrapping = TextWrapping.Wrap,
         };
         AutomationProperties.SetAutomationId(barText, "Mute_ActiveText");
@@ -158,7 +154,7 @@ public partial class MainWindow
         {
             Content = "一条龙运行时静音",
             FontSize = 11.5,
-            Foreground = MutePrimary,
+            Foreground = Theme.ThemePalette.TextPrimary,
             VerticalAlignment = VerticalAlignment.Center,
             IsChecked = _store.Load().MuteEnabled,
         };
@@ -170,7 +166,7 @@ public partial class MainWindow
         {
             Text = "开跑前是什么样，结束就恢复成什么样：本来有声音就恢复音量，本来就静着音就继续静着。",
             FontSize = 10.5,
-            Foreground = MuteDim,
+            Foreground = Theme.ThemePalette.TextDim,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 8),
         };
@@ -184,7 +180,7 @@ public partial class MainWindow
                  + "替你恢复；连它也一起被杀掉的话，手动按一下键盘上的静音键就行，音量值我们没动过。"
                  + "恢复失败不会瞒着你，会写在下面那行。",
             FontSize = 10.5,
-            Foreground = MuteDim,
+            Foreground = Theme.ThemePalette.TextDim,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 17,
         };
@@ -194,7 +190,7 @@ public partial class MainWindow
         var last = new TextBlock
         {
             FontSize = 10.5,
-            Foreground = MuteSecondary,
+            Foreground = Theme.ThemePalette.TextSecondary,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
         };
@@ -253,19 +249,19 @@ public partial class MainWindow
             if (_muteLastProblem.Length > 0)
             {
                 last.Text = _muteLastProblem;
-                last.Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0x5C, 0x5C));
+                last.Foreground = DragonButler.App.Theme.ThemePalette.Bad;
             }
             else if (mute.LastNote.Length > 0)
             {
                 last.Text = mute.LastNote;
-                last.Foreground = MuteGood;
+                last.Foreground = Theme.ThemePalette.Good;
             }
             else
             {
                 // 还没跑过：说「还没动过」，而不是「现在没静音」——
                 // 后者听起来像刚刚发生过什么又被恢复了。
                 last.Text = "还没动过你的声音。";
-                last.Foreground = MuteDim;
+                last.Foreground = Theme.ThemePalette.TextDim;
             }
         };
 

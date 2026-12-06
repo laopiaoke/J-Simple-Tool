@@ -8,7 +8,7 @@
         WindowStartupLocation="Manual"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="#FF171717"
+        Background="{DynamicResource WindowBgBrush}"
         FontFamily="Microsoft YaHei UI, Segoe UI"
         TextOptions.TextFormattingMode="Display">
 
@@ -33,7 +33,7 @@
          边框要收掉——两扇窗各画一条 1px 线，中间就变成两条并排的暗线，
          看起来像「两个东西挨着」。收掉一侧，接缝只剩启动器自己那条线，
          才像一扇被分成两栏的窗。 -->
-    <Border x:Name="Frame" BorderBrush="#FF3B3B3B" BorderThickness="1" Background="#FF171717">
+    <Border x:Name="Frame" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Background="{DynamicResource WindowBgBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38" />
@@ -42,13 +42,13 @@
             </Grid.RowDefinitions>
 
             <!-- 标题栏：标题 + 最小化 + 关闭。按钮要让 WindowChrome 放行点击。 -->
-            <Border Grid.Row="0" Background="#FF222222" BorderBrush="#FF3B3B3B" BorderThickness="0,0,0,1">
+            <Border Grid.Row="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                 <Grid>
                     <TextBlock x:Name="CaptionLabel"
                                Margin="12,0,0,0"
                                VerticalAlignment="Center"
                                FontSize="12"
-                               Foreground="#FFB9BEC8"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" />
 
                     <StackPanel Orientation="Horizontal"
@@ -90,13 +90,13 @@
 
             <!-- 状态行：留白给后续任务写「这个窗在做什么」。本任务只显示一句静态说明。 -->
             <Border Grid.Row="2"
-                    Background="#FF161616"
-                    BorderBrush="#FF3B3B3B"
+                    Background="{DynamicResource AltCardBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="0,1,0,0"
                     Padding="12,7,12,7">
                 <TextBlock x:Name="StatusLabel"
                            FontSize="10"
-                           Foreground="#FF6E747E"
+                           Foreground="{DynamicResource TextDimBrush}"
                            TextTrimming="CharacterEllipsis" />
             </Border>
         </Grid>
