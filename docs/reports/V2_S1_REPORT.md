@@ -157,7 +157,7 @@ PASS  B/文件里也删了
 | 项目 | 数字 |
 | --- | --- |
 | `JSimpleTool` 构建 | 0 警告 0 错误 |
-| Core 单测 | **286 通过 / 0 失败**（5 s） |
+| Core 单测 | **287 通过 / 0 失败**（5 s，含一条时区回归） |
 | 界面测试（FlaUI 真启动） | **68 通过 / 0 失败**（4 m 10 s） |
 | `scripts/verify.ps1 -SkipUi` | `闸门通过：可以合进 main。` `EXIT=0` |
 | 文件大小闸门 | `OK（上限 20 KB，白名单 14 个存量文件）` |
@@ -167,8 +167,59 @@ PASS  B/文件里也删了
 
 ### 先红后绿两处
 
-1. **动作收窄**：把 `SchedulePlan.EditableActions` 临时加回 `RuleActionKind.Mute` → `新增动作只给开跑一条龙_不给人排不出恢复的班` 立刻 FAIL；还原后 286 条全绿。
+1. **动作收窄**：把 `SchedulePlan.EditableActions` 临时加回 `RuleActionKind.Mute` → `新增动作只给开跑一条龙_不给人排不出恢复的班` 立刻 FAIL；还原后全绿。
 2. **孤立状态校验**：`RuleValidator.OrphanState` 第一版没加 `AtTime` 判断，直接套在所有触发方式上 → 5 条既有 Core 测试红（`RuleValidationTests` 4 条 + `RuleEngineTests` 1 条）；补上 `Trigger.Kind == AtTime` 后全绿。
+
+### CI 首跑红了：一个只在本机看不见的时区 bug
+
+合并推送后 run [47603527503](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47603527503) 红在
+`v2 xUnit 测试`：`SchedulePlanTests.昨天跑过的不算今天` 与 `记过之后就认得今天跑过` 两条。
+本地同一份代码 287 条全过。
+
+根因不是测试写错，是 `SchedulePlan` 自己不一致：
+
+- `MarkFired(rule, now)` 用 `now.ToString("yyyy-MM-ddTHH:mm")` 记**传进来那一刻自己的钟面**；
+- `HasRunToday(lastFiredAt, now)` 却用 `at.Date == now.LocalDateTime.Date` 比**这台机器的本地日**。
+
+本机时区是 +08，测试数据 `At()` 也是 `TimeSpan.FromHours(8)`，两种写法永远得出同一个答案，
+所以本地跑多少遍都发现不了；CI 容器是 UTC，刚记下的「今天 02:00」当场被算成昨天。
+**用户侧的真实后果**：机器时区与系统时区不一致（或跨时区改过系统时间）时，排班表会把「今天跑过」
+判成「没跑过」，同一班次一天里再跑一次。
+
+修法是让写入与比较用同一套钟面：`return at.Date == now.DateTime.Date;`（提交 `9a82579`，合并 `45ed874`）。
+
+**补的回归测试踩了同一个坑的第二层**：第一版把期望字面写成 `2026-12-05T02:30`——那是我本机 +08 的结果，
+同一瞬间在 UTC 容器里是 `10:30`，于是 run [47604834428](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47604834428)
+又红在测试自己身上。修一个「依赖机器时区」的 bug，测试却自己依赖了机器时区。
+最终版本（提交 `7e8b83a`，合并 `505edd3`）三件事都做到了：
+
+1. 构造「钟面日 ≠ 机器本地日」的瞬间：取本机今天 00:30，再换算成 `-14` 小时的钟面表达；
+2. 期望值用同一个 `DateTimeOffset` 现算，不写字面；
+3. 断言 `Assert.NotEqual(localToday.Date, skewed.Date)` 先证明这个瞬间真的有分歧，再验结果。
+
+实测三态：新写法全绿（287/287）；把 `SchedulePlan` 那行临时改回 `now.LocalDateTime.Date`，这条测试立即红（失败 1 / 总数 1）；改回来再绿。
+
+终验：run [47605589349](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47605589349) `conclusion=success`。
+
+### 产物与 CI 包比对（真实下载，不是推断）
+
+tag `s1-final` 指向 `505edd3`；CI run [47605589349](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47605589349) `success`，
+artifact `jsimpletool-v2-180` 66,927,610 B，用 `scripts/download-ci-artifact.ps1 -ArtifactId 15969306695` 真实下载（4 分 20 秒 / 251 KB/s）。
+
+| 项 | 本地 `发布\v2\` | CI 产物 | 一致 |
+| --- | --- | --- | --- |
+| 包体积 | 66,780,736 B | 66,927,610 B | 差 146,874 B（两边 SDK 环境不同，以本地为准） |
+| `JSimpleTool.exe` | 72,379,535 B | 72,367,454 B | 差 12,081 B |
+| exe SHA256 | `ADC0E799…4D088E67` | `133FC2CE…53397A33` | 不同（同源不同 SDK 补丁，正常） |
+| `ProductVersion` | `0.2.0+505edd360807e18886abbaa9819a9208ce293d4b` | 同 | 一致 |
+| `FileVersion` | `0.2.0.0` | 同 | 一致 |
+| `ProductName` | `J的简单工具` | 同 | 一致 |
+| `怎么用.txt` | 15,226 B | 15,226 B | 一致 |
+
+本地包冒烟：`JSimpleTool.exe --mute-read` → `exit=0`，`muted=False 音量=40% 原始=0.4`。
+
+发包：`发布\v2\SHA256SUMS.txt` 重算为 `641703C54F5F74105032AEE0FBA145FA407DB14305A4AFB8A93E877FF15A4C2B  JSimpleTool-v2-v0.2-win-x64.zip`；
+`gh release create s1` 附 zip + SHA256SUMS，已建：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/s1>（`draft=False pre=False`，assets 66,780,736 / 98 B）。
 
 ## 五 施工中发现的新问题（记录不动手）
 
