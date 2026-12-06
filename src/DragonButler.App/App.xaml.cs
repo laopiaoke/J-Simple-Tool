@@ -1,5 +1,8 @@
 using System;
 using System.Windows;
+using Microsoft.Win32;
+using DragonButler.App.Theme;
+using DragonButler.Core;
 using DragonButler.App.M1;
 using DragonButler.App.Preview;
 using DragonButler.Core.M1;
@@ -95,9 +98,39 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        // v2 / U1：主题要在建窗之前定下来。ThemePalette 里那批画刷是唯一实例，
+        // 先 Apply 一次，等 XAML 解析时 DynamicResource 取到的就已经是对的颜色，
+        // 不会出现「先画成深色再跳成浅色」。设置读不出来时按深色走（默认值）。
+        ThemePalette.RegisterResources(Resources);
+        ShellSettings bootSettings;
+        try
+        {
+            bootSettings = new ShellSettingsStore(ShellSettingsStore.ResolvePath()).Load();
+        }
+        catch
+        {
+            bootSettings = new ShellSettings();
+        }
+
+        ThemeService.Initialize(bootSettings);
+
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+
+        // 选了「跟随系统」的话，用户去 Windows 设置里改「应用模式」时要跟着变。
+        try
+        {
+            SystemEvents.UserPreferenceChanged += (_, args) =>
+            {
+                if (args.Category != UserPreferenceCategory.General) return;
+                Dispatcher.BeginInvoke(new Action(() => ThemeService.RefreshFromSystem(bootSettings)));
+            };
+        }
+        catch
+        {
+            // 挂不上就算：跟随系统退化成「启动时读一次」，界面上仍有手动两个选项。
+        }
     }
 
     /// <summary>

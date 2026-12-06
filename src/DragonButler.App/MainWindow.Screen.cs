@@ -26,10 +26,6 @@ namespace DragonButler.App;
 /// </summary>
 public partial class MainWindow
 {
-    private static readonly Brush ScreenPrimary = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF4));
-    private static readonly Brush ScreenSecondary = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x99));
-    private static readonly Brush ScreenDim = new SolidColorBrush(Color.FromRgb(0x6E, 0x74, 0x7E));
-    private static readonly Brush ScreenGood = new SolidColorBrush(Color.FromRgb(0x5C, 0xB8, 0x7A));
 
     /// <summary>关屏这件事的执行者。整窗生命周期内只建一次。</summary>
     private ScreenRunner? _screen;
@@ -112,7 +108,7 @@ public partial class MainWindow
             Text = "一条龙运行时关闭屏幕",
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ScreenPrimary,
+            Foreground = Theme.ThemePalette.TextPrimary,
         };
         host.Children.Add(title);
 
@@ -121,7 +117,7 @@ public partial class MainWindow
             Text = "开跑的时候把显示器关掉，结束再点亮——半夜挂机省电，也不刺眼。"
                  + "关的是显示器本身，不是盖一层黑窗口：背光真的灭了。",
             FontSize = 11,
-            Foreground = ScreenSecondary,
+            Foreground = Theme.ThemePalette.TextSecondary,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 18,
             Margin = new Thickness(0, 6, 0, 10),
@@ -131,8 +127,8 @@ public partial class MainWindow
         // 运行中一眼能看出「现在是管家把屏幕关了」。这条常驻，不黑屏时藏起来。
         var bar = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x22, 0x2A, 0x2E)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x4A, 0x5A)),
+            Background = DragonButler.App.Theme.ThemePalette.NoticeInfoBg,
+            BorderBrush = DragonButler.App.Theme.ThemePalette.NoticeInfoBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
             Padding = new Thickness(10, 8, 10, 8),
@@ -142,7 +138,7 @@ public partial class MainWindow
         var barText = new TextBlock
         {
             FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x5C, 0xAE, 0xD8)),
+            Foreground = DragonButler.App.Theme.ThemePalette.Info,
             TextWrapping = TextWrapping.Wrap,
         };
         AutomationProperties.SetAutomationId(barText, "Screen_ActiveText");
@@ -154,7 +150,7 @@ public partial class MainWindow
         {
             Content = "一条龙运行时关闭屏幕",
             FontSize = 11.5,
-            Foreground = ScreenPrimary,
+            Foreground = Theme.ThemePalette.TextPrimary,
             VerticalAlignment = VerticalAlignment.Center,
             IsChecked = _store.Load().ScreenOffEnabled,
         };
@@ -167,7 +163,7 @@ public partial class MainWindow
             Text = "跑完、失败、卡住、你自己点停，这四种收尾都会把屏幕点亮。"
                  + "中途想看进度，动一下鼠标或按一下键盘就亮，一条龙不会因此停下。",
             FontSize = 10.5,
-            Foreground = ScreenDim,
+            Foreground = Theme.ThemePalette.TextDim,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 8),
         };
@@ -182,7 +178,7 @@ public partial class MainWindow
                  + "我们另外还配了一个看门狗进程：管家被结束时它替你把屏幕喊亮，并记一笔。"
                  + "亮屏失败不会瞒着你，会写在下面那行。",
             FontSize = 10.5,
-            Foreground = ScreenDim,
+            Foreground = Theme.ThemePalette.TextDim,
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 17,
         };
@@ -192,7 +188,7 @@ public partial class MainWindow
         var last = new TextBlock
         {
             FontSize = 10.5,
-            Foreground = ScreenSecondary,
+            Foreground = Theme.ThemePalette.TextSecondary,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
         };
@@ -252,17 +248,17 @@ public partial class MainWindow
             if (_screenLastProblem.Length > 0)
             {
                 last.Text = _screenLastProblem;
-                last.Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0x5C, 0x5C));
+                last.Foreground = DragonButler.App.Theme.ThemePalette.Bad;
             }
             else if (runner.LastNote.Length > 0)
             {
                 last.Text = runner.LastNote;
-                last.Foreground = ScreenGood;
+                last.Foreground = Theme.ThemePalette.Good;
             }
             else
             {
                 last.Text = "还没关过你的屏幕。";
-                last.Foreground = ScreenDim;
+                last.Foreground = Theme.ThemePalette.TextDim;
             }
         };
 

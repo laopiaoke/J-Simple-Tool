@@ -63,8 +63,8 @@ internal static class BusyAsk
 
         var face = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x3B, 0x3B)),
+            Background = DragonButler.App.Theme.ThemePalette.Inset,
+            BorderBrush = DragonButler.App.Theme.ThemePalette.CardBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
             Padding = new Thickness(18, 16, 18, 14),
@@ -77,7 +77,7 @@ internal static class BusyAsk
             Text = "这一轮到点了",
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF4)),
+            Foreground = DragonButler.App.Theme.ThemePalette.TextPrimary,
             Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -87,7 +87,7 @@ internal static class BusyAsk
             FontSize = 12.5,
             LineHeight = 21,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0xCF, 0xD8)),
+            Foreground = DragonButler.App.Theme.ThemePalette.TextSecondary,
         };
         AutomationProperties.SetAutomationId(body, "BusyAsk_Body");
         stack.Children.Add(body);
@@ -97,7 +97,7 @@ internal static class BusyAsk
             Text = "选了哪样都会记在「定时记录」里。",
             FontSize = 11,
             Margin = new Thickness(0, 8, 0, 0),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x99)),
+            Foreground = DragonButler.App.Theme.ThemePalette.TextSecondary,
         };
         stack.Children.Add(hint);
 
@@ -119,14 +119,17 @@ internal static class BusyAsk
                 MinWidth = 88,
                 Margin = new Thickness(8, 0, 0, 0),
                 Padding = new Thickness(12, 0, 12, 0),
+                Style = (Style)System.Windows.Application.Current.FindResource(primary ? "PanelPrimaryButton" : "PanelButton"),
                 FontSize = 12,
                 Cursor = System.Windows.Input.Cursors.Hand,
-                Background = new SolidColorBrush(primary
-                    ? Color.FromRgb(0x3A, 0x7D, 0xD8)
-                    : Color.FromRgb(0x2A, 0x2A, 0x2A)),
-                Foreground = new SolidColorBrush(primary
-                    ? Colors.White
-                    : Color.FromRgb(0xE8, 0xED, 0xF4)),
+                // v2 / U1：跟着主题走。这两个画刷是 ThemePalette 里的唯一实例，
+                // 切主题时它们的 Color 会变，这里抓着的引用一直有效。
+                Background = primary
+                    ? DragonButler.App.Theme.ThemePalette.Accent
+                    : DragonButler.App.Theme.ThemePalette.Inset,
+                Foreground = primary
+                    ? DragonButler.App.Theme.ThemePalette.AccentText
+                    : DragonButler.App.Theme.ThemePalette.TextPrimary,
                 BorderThickness = new Thickness(0),
             };
             AutomationProperties.SetAutomationId(button, id);
