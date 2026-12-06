@@ -56,6 +56,17 @@ public sealed class RuleDefinition
     /// <summary>这条规则参不参与。关掉 = 存在但不生效。</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// 最近一次真的执行过的时刻，<c>"2026-12-06T02:00"</c> 这种写法；空串 = 还没跑过。
+    ///
+    /// <para>
+    /// 放在规则本身而不是另开一个账本文件：排班表上「今天这个点跑过了」这一列问的是
+    /// 「这条规则跑没跑」，答案跟着规则走最不容易对不上（分开存的时候，删规则留下的
+    /// 幽灵记录会一直在表上挂着）。
+    /// </para>
+    /// </summary>
+    public string LastFiredAt { get; set; } = "";
+
     /// <summary>什么时候触发。</summary>
     public RuleTrigger Trigger { get; set; } = new();
 
@@ -134,6 +145,12 @@ public static class RuleValidator
     public const string ManualShutdown =
         "手动执行一次就会关机。确认这是你要的。";
 
+    /// <summary>到点只静音或只关屏，没有跟着开跑：没有人负责恢复。</summary>
+    public const string OrphanState =
+        "静音和关屏是跟着一条龙跑的时候用的：开跑时关掉，跑完自己恢复。"
+        + "只排一个「到点静音」，跑起来就没有结束的那一刻，声音会一直静着。"
+        + "把「开跑一条龙」加进来，或者别在排班表里单独排这两件事。";
+
     /// <summary>
     /// 检查一条规则。返回值里 <see cref="RuleCheck.Ok"/> 为 true 也可能带 <see cref="RuleCheck.Message"/>——
     /// 那种情况是「能用，但你要知道」的提醒，界面上按提示色显示，不拦保存。
@@ -169,6 +186,21 @@ public static class RuleValidator
         if (shutdownAt >= 0 && shutdownAt != actions.Count - 1)
         {
             return RuleCheck.Fail(ShutdownNotLast);
+        }
+
+        // 单独排「静音」或「关屏」：没有人负责恢复。
+        // 这两个动作本身不产出「结束」，恢复是靠跑一条龙的生命周期回挂的
+        // （见 MuteRunner / ScreenKeeper 的 OnRunEnded）。排一条「03:30 静音」，
+        // 到点真的会静音，然后这一晚再没有任何东西会把它打开。
+        //
+        // 只管「到点」这一种触发：排班表是唯一的入口，别的触发方式现在也造不出来。
+        // 放在最后一条检查，是为了让「重复动作」「关机不在最后」这些更具体的问题
+        // 先说话——用户看到「同一件事写了两遍」比看到「静音没人恢复」更有用。
+        if (rule.Trigger != null && rule.Trigger.Kind == RuleTriggerKind.AtTime)
+        {
+            bool needsLifecycle = actions.Any(a => a.Kind is RuleActionKind.Mute or RuleActionKind.ScreenOff);
+            bool hasLifecycle = actions.Any(a => a.Kind == RuleActionKind.StartRun);
+            if (needsLifecycle && !hasLifecycle) return RuleCheck.Fail(OrphanState);
         }
 
         // 到点：时间必须读得出来。

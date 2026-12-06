@@ -24,6 +24,9 @@ public partial class MainWindow
     /// <summary>定时那一块的刷新回调。窗口重建时会换成新的。</summary>
     private Action? _scheduleRefresh;
 
+    /// <summary>排班表那一块的刷新。和 _scheduleRefresh 分开：上面那块和下面那张表各自重画。</summary>
+    private Action? _scheduleBoardRefresh;
+
     /// <summary>一条龙真跑的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
     private BgiRunSession? _bgi;
 
@@ -139,12 +142,8 @@ public partial class MainWindow
         _schedule.BusyCheck = () => _bgi?.IsRunning == true;
 
         // v2 / M2：到点不再直接开跑，先问规则表「这个点该做什么」。
-        //
-        // 迁移的落点就在这一行：原来是 _schedule.Fire += StartDragonBySchedule，
-        // 现在改成经引擎转一层。引擎认出的规则 daily-run，动作是「开跑一条龙」，
-        // 执行起来仍然调 StartDragonBySchedule——所以行为和老版本一致，
-        // 只是「什么时候跑」这件事从写死的 wiring 变成了可读的规则。
-        _schedule.Fire += FireScheduleRules;
+        // v2 / S1：班次表逐条交出来，一次只让引擎跑那一条（见 FireScheduleRules）。
+        _schedule.Fire += rule => FireScheduleRules(rule.Id);
 
         _schedule.Skipped += message =>
         {
@@ -165,10 +164,19 @@ public partial class MainWindow
     /// 这里不新建运行对象：如果用户之前手动跑过，那一份留痕应该被新的一趟覆盖而不是
     /// 换成另一个对象——否则界面上会同时存在两条时间线。
     /// </para>
+    ///
+    /// <para>
+    /// v2 / S1：<paramref name="ruleName"/> 是排班表上那一条的名字。以前这里写死
+    /// 「每天 02:00」，自定义班次（03:30 关机）到点开跑也这么写，用户就分不清
+    /// 是哪一条干的。留痕要能指认到底是谁。
+    /// </para>
     /// </summary>
-    private string? StartDragonBySchedule()
+    private string? StartDragonBySchedule(string? ruleName = null)
     {
-        string note = $"定时触发：每天 {DailySchedule.Format(_schedule!.Schedule.Time)}";
+        string slot = DailySchedule.Format(_schedule!.Schedule.Time);
+        string note = string.IsNullOrWhiteSpace(ruleName)
+            ? $"定时触发：每天 {slot}"
+            : $"定时触发：{ruleName}";
         return StartDragonCore(note);
     }
 
@@ -261,6 +269,34 @@ public partial class MainWindow
             refresh();
             _bgiRefresh?.Invoke();
         };
-        return section;
+        return WrapScheduleSections(section, runner);
+    }
+
+    /// <summary>
+    /// 把「每天几点跑」和下面的排班表叠成一个块。
+    ///
+    /// <para>
+    /// 两块分开写但放在一起：上面的只管内置那一条的时间，下面的列出整张表。
+    /// 用户看的时候是一件事——「我今晚都排了什么」，所以给一个刷新的出口。
+    /// </para>
+    /// </summary>
+    private UIElement WrapScheduleSections(UIElement top, ScheduleRunner runner)
+    {
+        var host = new StackPanel();
+        host.Children.Add(top);
+
+        UIElement board = ScheduleBoard.Build(runner, _store, out Action boardRefresh);
+
+        // 两处刷新要合并，不能互相覆盖：上面那块重画时不带下面，下面那块重画时不带上面，
+        // 各自都会留下陈旧的一行。先取旧的，再串上新的。
+        Action? previousRefresh = _scheduleBoardRefresh;
+        _scheduleBoardRefresh = () =>
+        {
+            boardRefresh();
+            previousRefresh?.Invoke();
+        };
+
+        host.Children.Add(board);
+        return host;
     }
 }
