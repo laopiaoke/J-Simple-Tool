@@ -221,6 +221,34 @@ artifact `jsimpletool-v2-180` 66,927,610 B，用 `scripts/download-ci-artifact.p
 发包：`发布\v2\SHA256SUMS.txt` 重算为 `641703C54F5F74105032AEE0FBA145FA407DB14305A4AFB8A93E877FF15A4C2B  JSimpleTool-v2-v0.2-win-x64.zip`；
 `gh release create s1` 附 zip + SHA256SUMS，已建：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/s1>（`draft=False pre=False`，assets 66,780,736 / 98 B）。
 
+## 四·补 截图这一轮又抓出一处：摘要与表格互相打架
+
+做交付截图时把窗口拉高到能看见整张表，才注意到一句话自相矛盾：
+
+> 排班表 … **还没有排班。**
+> `02:00  每天定时跑一条龙  ☐`  ← 表上明明有一行
+
+根因不在渲染，在 `SchedulePlan.DescribeSummary`：它只数 **开着的**班次，`来 0` 就返回「还没有排班。」；而 `Rows()` 把 **关着的**也列出来，界面照 `Rows()` 画。于是「排了但都关着」这个状态被说成「一个都没排」，用户看到表上有一行，摘要却说没有。
+
+修法（`src/DragonButler.Core/M2/SchedulePlan.cs`）：
+
+| 状态 | 修前 | 修后 |
+| --- | --- | --- |
+| 一条规则都没有 | 还没有排班。 | 还没有排班。（不变） |
+| 排了但全关着 | 还没有排班。 | 排了 N 个点，现在关着：02:00 · 03:30 |
+| 一部分关着 | 今晚 N 个点：… | 今晚 N 个点：…（另有 M 个关着） |
+
+补两条回归测试钉住后两种说法（`排了但全关着_摘要不能说还没有排班`、`有一部分关着_摘要要点出还有几个关着`），原 `头条说清楚今晚几个点` 的期望按新说法更新并注明缘由。Core 单测 287 → **289**。
+
+**这条不是任务书写进来的**，是截图逼出来的：数值断言全绿、界面测试也全绿，但用户眼睛一看就是错的。记在这里，提醒下一轮：「摘要」与「明细」必须由同一份数据、同一套过滤口径算出来。
+
+### 截图怎么才拍到
+
+排班表排在「一条龙」窗口的中段，窗口默认尺寸下它就在折叠线以下。试过四种推法：`ScrollItemPattern.ScrollIntoView`、滚动条 `RangeValuePattern`、滚轮 `mouse_event`、`SendMessage(WM_MOUSEWHEEL)`——**前三种完全不动**，只有外层 `ScrollPattern.SetScrollPercent` 有效。
+
+还有个更阴的坑：这扇窗会被主程序重新停泊，**量的时候在 `y=4`，真正截图时已经挪到 `y=90`**。第一版判定用屏幕绝对坐标，报「标题在视口内」通过，截出来的图里标题早跑出去了。改成用「相对窗口上沿的偏移」判（130–320 px），并且同时验表尾的「加一条」按钮也在视口里，才稳。
+
+脚本：`scripts/s1-capture-board.ps1`（窗口拉高到 1000×900 + 逐档降滚动百分比 + 相对偏移判定 + 用完还原设置）。产出 `docs/proto/s1_board_normal.png`、`docs/proto/s1_board_editing.png`。
 ## 五 施工中发现的新问题（记录不动手）
 
 1. **BetterGI 是单实例的，已在跑时再拉一次不跑一条龙。** 这是本轮真机自测撞上的，但它不是排班表的问题——手动点「开始跑」同样会遇到。现在的表现是：界面进入「运行中」、静音和关屏都做了、留痕写「定时触发」，但一条龙其实没起来。要不要在开跑前检测「BGI 已有一个进程在跑」并给出明确提示，属于产品决策，本轮没动。
@@ -229,7 +257,7 @@ artifact `jsimpletool-v2-180` 66,927,610 B，用 `scripts/download-ci-artifact.p
 
 ## 六 改动清单
 
-新增（6）：
+新增（8）：
 - `src/DragonButler.Core/M2/SchedulePlan.cs`（12,688 B）—— 行投影、排序、下一个时间点、今日记号、重复检查、自定义 id、可排动作白名单
 - `src/DragonButler.Core/M2/ShiftClock.cs`（5,176 B）—— 多班次到点判定
 - `src/DragonButler.App/M1/ScheduleBoard.cs`（17,027 B）—— 排班表界面
@@ -237,6 +265,7 @@ artifact `jsimpletool-v2-180` 66,927,610 B，用 `scripts/download-ci-artifact.p
 - `tests/DragonButler.Core.Tests/ShiftClockTests.cs`（5,801 B）
 - `tests/DragonButler.App.UiTests/ScheduleBoardTests.cs`（6,822 B）
 - `scripts/s1-schedule-self-check.ps1`（16,034 B）—— 真机五段取证脚本
+- `scripts/s1-capture-board.ps1`（9,867 B）—— 排班表窗口截图（滚到表头 + 拉高窗口，相对偏移判可见）
 
 修改（9）：
 - `src/DragonButler.Core/M2/RuleDefinition.cs` —— 新增 `OrphanState` 校验
