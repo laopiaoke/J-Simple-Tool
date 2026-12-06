@@ -67,8 +67,20 @@ internal sealed class ScheduleRunner : IDisposable
     /// <summary>到点了但上一趟还在跑，这一轮跳过。参数是给用户看的一句话。</summary>
     public event Action<string>? Skipped;
 
-    /// <summary>到点之前问一句「现在忙不忙」。忙就只记跳过，不交出去。</summary>
+    /// <summary>到点之前问一句「现在忙不忙」。忙的话见 <see cref="BusyAsk"/>。</summary>
     public Func<bool>? BusyCheck { get; set; }
+
+    /// <summary>
+    /// 到点了但上一趟还在跑，问用户一句「跳过还是继续」。参数是给用户看的那句话（含班次名），
+    /// 返回 true = 继续开一趟，false = 这次跳过，null = 没问到人（按跳过算）。
+    ///
+    /// <para>
+    /// <b>v2 / U0：从「默默跳过」改成「问一句」。</b>以前这里直接记一条跳过就走，
+    /// 用户第二天只看到「跳过」，不知道当时能不能选择接着跑。判定与文案在
+    /// <see cref="BusyAtDue"/>，这里只负责把答案拿回来。
+    /// </para>
+    /// </summary>
+    public Func<string, bool?>? BusyAsk { get; set; }
 
     /// <summary>界面要重画时喊一声。</summary>
     public event Action? Changed;
@@ -122,6 +134,9 @@ internal sealed class ScheduleRunner : IDisposable
 
         DateTimeOffset now = DateTimeOffset.Now;
         bool busy = BusyCheck?.Invoke() == true;
+
+        // 忙的时候不交给 ShiftClock 判——它会直接塞进「跳过」，一句话都不问。
+        // 先问一句，答案再决定这一条是进 Due 还是进 SkippedBusy。
         ShiftTick tick = _clock.Check(Rules, now, busy);
 
         if (!tick.Anything) return;
@@ -133,9 +148,15 @@ internal sealed class ScheduleRunner : IDisposable
 
         foreach (RuleDefinition rule in tick.SkippedBusy)
         {
+            string name = NameOf(rule);
+            string question = string.IsNullOrWhiteSpace(name) ? BusyAtDue.Question : $"{name}：{BusyAtDue.Question}";
+            bool? answer = BusyAsk?.Invoke(question);
+            BusyAtDueResult verdict = BusyAtDue.Resolve(alreadyRunning: true, answer, name);
+
             // 时间戳由 SchedulePanel.Note 统一加，这里不再写一遍——
             // 两边都写会让记录变成「19:16:00　19:16:00 到点了…」。
-            Skipped?.Invoke($"到点了，但上一趟还在跑，这一轮跳过（{NameOf(rule)}）。");
+            if (verdict.Decision == BusyDecision.Continue) Fire?.Invoke(rule);
+            else Skipped?.Invoke(verdict.Note);
         }
 
         Changed?.Invoke();

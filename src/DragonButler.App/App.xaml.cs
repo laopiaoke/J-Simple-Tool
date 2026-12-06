@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using DragonButler.App.M1;
+using DragonButler.App.Preview;
 using DragonButler.Core.M1;
 
 namespace DragonButler.App;
@@ -62,6 +63,21 @@ public partial class App : Application
     /// </summary>
     internal const string ScreenSelfTestSwitch = "--screen-selftest";
 
+    /// <summary>
+    /// 界面风格样稿：<c>--ui-preview [A|B|C|D]</c>。
+    ///
+    /// <para>
+    /// 这一轮（v2 / U0）只做样稿，不做正式界面。四种风格放在同一个窗口里、
+    /// 顶部一排按钮来回切，是为了让挑的人能当场比，而不是开四个程序并排看。
+    /// </para>
+    ///
+    /// <para>
+    /// 它不建主窗、不跑一条龙、不碰设置——样稿里那些开关只改内存。
+    /// 这也是为什么它可以安全地留在包里：误启动它最多是多一扇窗。
+    /// </para>
+    /// </summary>
+    internal const string UiPreviewSwitch = "--ui-preview";
+
     /// <summary>WPF 还没建主窗，先把命令行看一遍。</summary>
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -75,11 +91,46 @@ public partial class App : Application
 
         if (TryRunRead(e.Args)) return;
 
+        if (TryRunUiPreview(e.Args)) return;
+
         base.OnStartup(e);
 
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// 开界面风格样稿。参数可省：省了就开 A。
+    ///
+    /// <para>
+    /// 认出这条命令行之后同样不能调 <c>base.OnStartup</c>——那一步会让 WPF
+    /// 去建主窗，于是样稿旁边会多出一扇真界面，反而看不出样稿的样子。
+    /// </para>
+    /// </summary>
+    private bool TryRunUiPreview(string[] args)
+    {
+        if (args.Length == 0 || !string.Equals(args[0], UiPreviewSwitch, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        PreviewStyle style = PreviewStyle.Fluent;
+        if (args.Length > 1)
+        {
+            style = args[1].Trim().ToUpperInvariant() switch
+            {
+                "B" => PreviewStyle.DeepDark,
+                "C" => PreviewStyle.PaperCard,
+                "D" => PreviewStyle.Compact,
+                _ => PreviewStyle.Fluent,
+            };
+        }
+
+        var window = new PreviewWindow(style);
+        MainWindow = window;
+        window.Show();
+        return true;
     }
 
     /// <summary>
