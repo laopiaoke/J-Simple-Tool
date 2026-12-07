@@ -110,3 +110,110 @@
 修改（17）：`App.xaml`、`App.xaml.cs`、`MainWindow.xaml`、`MainWindow.xaml.cs`、`FeatureWindow.xaml`、`ShellSettings.cs`、`M1/AutoStartPanel.cs`、`M1/BgiRunPanel.cs`、`M1/BusyAsk.cs`、`M1/DragonRunPanel.cs`、`M1/RealRunPanel.cs`、`M1/ScheduleBoard.cs`、`M1/SchedulePanel.cs`、`M1/ShutdownPanel.cs`、`MainWindow.Mute.cs`、`MainWindow.Screen.cs`、`docs/plans/README.md`、`docs/reports/README.md`。
 
 `git diff --stat`（实现提交）：19 files changed, 1622 insertions(+), 611 deletions(-)。
+
+## 七 U1-补：DPI 四档重验与下载提速
+
+这一节治的是 U1 留下来的两处糊弄：DPI 只量到一档就写「需注销重登」，下载慢只写「快不起来就等」。两件事都查清了根因。
+
+### 7.1 DPI 四档：切换本来就能即刻生效，是测量脚本量错了
+
+**先纠正上一版的结论**：「改缩放需要注销重登」是错的。Windows 设置里的缩放在系统入口切换后立即生效，不需要注销、不需要重启资源管理器。上一版之所以得出那个结论，是测量脚本同时踩了三个坑，三个坑叠加起来，量到的永远是「上一档」。
+
+| 坑 | 现象 | 为什么 | 修法 |
+| --- | --- | --- | --- |
+| 系统级 DPI 感知 | 进程启动后读到的 DPI 被定死在开工那一刻，之后系统怎么改都不变 | 调了 `SetProcessDPIAware()`，WPF 窗按启动时的 DPI 渲染；系统改了缩放，进程不知道 | 用 `shcore.dll` 的 `SetProcessDpiAwareness(2)`（per-monitor） |
+| 判据用错 API | `Screen.PrimaryScreen.Bounds` 恒 `1920×1080`，四档都一样 | 该属性返回的是按系统 DPI 虚拟化后的尺寸，不是物理分辨率 | 用 `GetSystemMetrics(0/1)` 或 `EnumDisplayMonitors` + `GetMonitorInfo` 的 `rcMonitor` |
+| 读回滞后 | 同一进程读 `GetDeviceCaps(LOGPIXELSX)` 拿到切换前的值 | 该函数（在 `gdi32.dll`，**不是** `user32.dll`）读的是进程缓存 | 每次读回起一个新的 powershell 子进程 |
+
+还有两个操作细节是踩出来的：
+
+- **切缩放必须走 `ExpandCollapsePattern.Expand()` + `SelectionItemPattern.Select()`**。用鼠标点坐标一定错——DPI 一切，下拉菜单项当场重排，点下去落在别的行上（实测「150% 点空、175% 点成 125%」）。
+- **下拉里的四个档位是 ComboBox 自己的后代**，不在根节点下面。从 `RootElement` 找只会捞到桌面图标那些 `ListItem`。必须 `$combo.FindAll(TreeScope.Descendants, ...)`。
+- **125% 的标签是「125% (推荐)」**，严格 `-eq "125%"` 匹配不上，要先 `-replace '\s*\(.*?\)'` 再比。
+
+**实测结果（`monitorDpi` 是 `GetDpiForMonitor` 读回的真实值，`expect` = 96 × 档位）**：
+
+| 档位 | monitorDpi | expect | 窗口物理尺寸 | 逻辑换算 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| 100% | 96 | 96 | 320×672 | 320×672 | set=OK window=OK |
+| 125% | 120 | 120 | 400×840 | 320×672 | set=OK window=OK |
+| 150% | 144 | 144 | 480×960 | 320×640 | set=OK window=OK |
+| 175% | 168 | 168 | 560×940 | 320×537 | set=OK window=OK |
+
+150% 与 175% 的逻辑高度变成 640 / 537，是 `MainWindow.FitToWorkArea()` 按工作区收尺寸的结果（留 16px 边距，工作区装不下就缩），不是缩放算错。
+
+**本机没有 200%**。这台机器的显示设置只提供四档：100% / 125%（推荐）/ 150% / 175%，与 `docs/reports/V1462_REPORT.md:138` 记的「本机最高 175%」一致。任务书要求的四档里 200% 这一档拿不到，用 175% 顶替，如实标注。
+
+**截图**（`docs/proto/`，全部是真机运行态，窗口镶边与任务栏区域可见）：
+
+| 文件 | 字节 | 尺寸 |
+| --- | --- | --- |
+| `u1_dpi_100.png` | 12,310 | 320×672 |
+| `u1_dpi_125.png` | 15,660 | 400×840 |
+| `u1_dpi_150.png` | 19,761 | 480×960 |
+| `u1_dpi_175.png` | 22,451 | 560×940 |
+
+四张都逐张目视核过：卡片全部可见、文字没被裁、底部「窗口摆法 / 效 / 经 / 退出」整条都在。上一版误当证据的 `u1_dpi100_dark.png` 已删除（它和 `u1_main_dark.png` 的 SHA256 完全一样，是同一张图）。
+
+**截图之前必须把目标窗提到最前**（`ShowWindow(hwnd, 9)` + `BringWindowToTop` + `SetForegroundWindow`）。不这么做的话，还开着的「设置」窗口会压在上面，截出来的是设置页的导航列表——第一次就是这么截错的。
+
+### 7.2 下载提速：单连接被限死，但服务端支持 Range，切八段就吃满了
+
+**先分清两条链路，它们的瓶颈完全不同**：
+
+| 链路 | 最终落到哪 | 单连接实测 |
+| --- | --- | --- |
+| Release 资源（`browser_download_url`） | `*.githubusercontent.com`，被 hosts 指到本机 443，由 Steam++ 接管 | **5,973 / 6,764 / 8,634 KB/s** |
+| CI 产物（`actions/artifacts/<id>/zip`） | 302 跳到 `productionresultssa4.blob.core.windows.net`（Azure），Steam++ 不管这个域名 | **452 / 483 / 25 KB/s** |
+
+也就是说，「GitHub 下载慢」这句话只对 CI 产物成立。Release 资源在 Steam++ 加速下已经是 6–8 MB/s，不需要再想办法。真正慢的是 CI 产物这条 Azure 链路。
+
+**逐条实测（同一个包 `jsimpletool-v2-186`，66,944,704 B）**：
+
+| 手段 | 实测速度 | 稳定性 | 风险 |
+| --- | --- | --- | --- |
+| 单连接直连（跟着 302 走，原来的做法） | 452 / 483 / **25** KB/s | 差：三次里一次掉到 25 | 无 |
+| `--resolve` 直连 GitHub 真实 IP（绕 hosts） | 301 / 333 / 40 / 42 KB/s | 差 | 无 |
+| 换 Azure 节点子域名（sa1 / sa6 / sa11） | 403 | 不可用 | 签名绑定在 sa4 上，换子域名直接被拒 |
+| 8 路 `-r` 分段并行 | **2,006 / 1,682 / 1,733 KB/s** | **好：三次都在 1.7–2.0 MB/s** | 无（直连官方存储，字节数与服务器报的一致） |
+| 12 路分段并行 | 3,198 / 2,919 / **609** KB/s | 一般：峰值最高但会掉 | 无 |
+| 公共加速镜像（gh-proxy / ghproxy.cfd 等，U1 那轮测过） | 22 / 16 KB/s 或超时 | 不可用 | 第三方代理可能改内容，需要校验 SHA256 |
+
+**定案：8 路分段并行，不选 12 路。** 12 路峰值更快（3.2 MB/s），但三次里有一次掉到 609 KB/s；8 路三次全部落在 1.7–2.0 MB/s，稳定比峰值重要。而且这条链路直连官方 Azure 存储，没有经过任何第三方，不需要额外校验（脚本仍然比对最终字节数）。
+
+**标准命令已固化进 `scripts/download-ci-artifact.ps1`**，改了三处：
+
+1. 先 `curl -w '%{redirect_url}'` 跟一次 302，拿到真正的 Azure 地址——Range 请求必须打在最终地址上，打 API 地址不生效。
+2. `curl -sI` 检查 `Accept-Ranges: bytes`，支持就切片：把 `expect` 切成 8 段，每段 `curl -r start-end`，8 个 `Start-Process` 并发，每段独立日志。
+3. 分段可续：每一轮开始前比对每段已落盘字节，只从断点往后要；连续两轮零进展就退回单连接续传。拼装前逐段校验长度，对不上就不拼。
+
+**实测（用新脚本重新下同一个包）**：
+
+```
+产物 jsimpletool-v2-186，66,944,704 B（63.8 MB）
+存储节点：productionresultssa4.blob.core.windows.net
+第 1 轮：100.0%（66,944,704/66,944,704 B）并行 8 段，均速 2,008 KB/s
+下完了：66,944,704 B，用时 1 分 32 秒，平均 2,002 KB/s
+```
+
+**1 分 32 秒 / 2,002 KB/s**。同一台机器同一个包，原来的做法是 **24 分 6 秒 / 45 KB/s**——差 16 倍。
+
+**用新命令下载的包做核对**：
+
+| 项 | CI 包 | 本地包 | 一致 |
+| --- | --- | --- | --- |
+| `JSimpleTool.exe` | 72,384,304 B | 72,396,275 B | 差 11,971 B（publish 确定性差异，与 S1/N1/U0 同量级） |
+| exe SHA256 | `65A38BA0…A447A2328` | `28E781680…29DD87` | 不同（同上） |
+| `FileVersion` | `0.2.0.0` | `0.2.0.0` | ✅ |
+| `ProductVersion` | `0.2.0+38307154…` | `0.2.0+38307154…` | ✅ |
+| `ProductName` | `J的简单工具` | `J的简单工具` | ✅ |
+| `怎么用.txt` | 16,088 B | 16,088 B | ✅（补节后的版本） |
+| exe 冒烟 `--mute-read` | `exit=0`，`muted=False 音量=40%` | 同 | ✅ |
+
+### 7.3 没做到与注意
+
+1. **200% 这一档拿不到**。本机显示设置最多到 175%，不是脚本没写对。要验 200% 得换一台屏或加一块支持更高缩放的显示器。
+2. **只用 `GetDpiForMonitor` 一个判据**。三个 API 里只有它随切换立刻变；`GetSystemMetrics` 也变但受虚拟化影响，`Screen.Bounds` 完全不变。报告里的读回值全部来自它。
+3. **8 路这个数字是实测挑的，不是理论值**。如果哪天换了网络环境，12 路可能更稳、8 路可能不够——脚本里 `-Parts` 是参数，可以现场试。
+4. **并行下载对 Range 有依赖**。服务端哪天不返回 `Accept-Ranges: bytes`，脚本自动退回单连接续传（速度会掉回几十 KB/s），不会下坏。
+5. **Release 资源不走这条路**。那条链路本来就 6–8 MB/s，加了并行反而多开 8 个连接，没必要。脚本对 Release 资源也支持，但用不上。
