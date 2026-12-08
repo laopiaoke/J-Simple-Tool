@@ -12,8 +12,8 @@ namespace DragonButler.App.M1;
 /// 「一条龙真机」那一趟的运行对象：真的启动 BetterGI、真的认日志里的完成锚点。
 ///
 /// <para>
-/// 与 <see cref="RealRunSession"/> 的区别只是「谁开的进程」——那边盯一个已经在跑的东西，
-/// 这边自己开。两边的判定规则完全同一套（都在 <see cref="RunSupervisor"/> 里），
+/// 「谁开的进程」这一层只有这一种实现：这边自己把 BetterGI 开起来。
+/// 判定规则都在 <see cref="RunSupervisor"/> 里，与定时启动共用同一套，
 /// 所以「怎么算跑完」这件事只有一个答案。
 /// </para>
 /// </summary>

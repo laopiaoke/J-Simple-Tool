@@ -5,8 +5,7 @@ namespace DragonButler.Core.M1;
 /// <summary>
 /// 把判定机接到一个**真实进程**上：真实启动、真实挂信号源、真实把退出码喂进去。
 ///
-/// 和 DemoRun 的区别只有一句话：时间不再是 <c>Now += 20 秒</c>，而是墙上时间；
-/// 退出码不再是写死的 3，而是操作系统给的。<see cref="Tick"/> 由界面按秒调用，
+/// 时间取墙上时间，退出码由操作系统给。<see cref="Tick"/> 由界面按秒调用，
 /// 这里不自己起 timer——Core 里没有消息循环，藏一个后台 timer 只会让测试变得不确定。
 /// </summary>
 public sealed class ProcessRun : IDisposable
