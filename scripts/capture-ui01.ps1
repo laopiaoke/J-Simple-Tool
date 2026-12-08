@@ -1,4 +1,4 @@
-﻿# v2 / UI01 真机截图：五张图 + 一张接缝放大。
+# v2 / UI01 真机截图：五张图 + 一张接缝放大。
 #
 # 和 capture-window.ps1 的分工：那个是通用「拍一个窗口」，这个知道 UI01 的
 # 交互顺序（开卡 → 切模式 → 拖动 → 换跟随），一次跑完把整组图拍齐。
@@ -160,7 +160,7 @@ function Start-App([string]$mode, [bool]$follow) {
         $card = $root.FindFirst(
             [System.Windows.Automation.TreeScope]::Descendants,
             (New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_Demo')))
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_Dragon')))
         if ($card) { break }
         Start-Sleep -Milliseconds 200
     }
@@ -278,18 +278,18 @@ try {
     $shell = Start-App 'Efficiency' $true
     Hide-Others ([uint32]$shell.Process.Id)
     Bring-Front $shell.Handle
-    Invoke-Element $shell.Root 'Launcher_Card_Demo'
-    $demoWin = Find-Window $shell.Process '演示'
-    if (-not $demoWin) { throw '演示窗没出现' }
+    Invoke-Element $shell.Root 'Launcher_Card_Dragon'
+    $dragonWin = Find-Window $shell.Process '一条龙'
+    if (-not $dragonWin) { throw '一条龙窗没出现' }
     Start-Sleep -Milliseconds 800
     $count1 = Count-Windows $shell.Process.Id
     Write-Output "    windows=$count1"
     Bring-Front $shell.Handle
-    $results += Shot 'ui01b-1-eff-demo.png'
+    $results += Shot 'ui01b-1-eff-dragon.png'
 
     # ---- 2) 同一扇窗里跳到第二张卡：窗口数不变、位置尺寸不变 ----
     Write-Output '2) 同一扇窗跳转到设置'
-    $beforeRect = $demoWin.Current.BoundingRectangle
+    $beforeRect = $dragonWin.Current.BoundingRectangle
     Invoke-Element $shell.Root 'Launcher_Card_Settings'
     $setWin = Find-Window $shell.Process '设置'
     if (-not $setWin) { throw '设置窗没出现（跳转失败）' }
@@ -301,21 +301,21 @@ try {
     $dw = [math]::Abs($afterRect.Width - $beforeRect.Width)
     $dh = [math]::Abs($afterRect.Height - $beforeRect.Height)
     Write-Output ("    windows={0} (was {1})  move=({2:F0},{3:F0}) size=({4:F0},{5:F0})" -f $count2, $count1, $dx, $dy, $dw, $dh)
-    $stillDemo = Find-Window $shell.Process '演示'
-    Write-Output ("    旧窗还在? {0}" -f [bool]$stillDemo)
+    $stillDragon = Find-Window $shell.Process '一条龙'
+    Write-Output ("    旧窗还在? {0}" -f [bool]$stillDragon)
     Bring-Front $shell.Handle
     $results += Shot 'ui01b-2-eff-settings.png'
 
     # ---- 3) 第三张卡仍然只有一扇 ----
     Write-Output '3) 第三张卡，窗口数仍是一扇'
-    Invoke-Element $shell.Root 'Launcher_Card_About'
-    $aboutWin = Find-Window $shell.Process '关于'
-    if (-not $aboutWin) { throw '关于窗没出现（跳转失败）' }
+    Invoke-Element $shell.Root 'Launcher_Card_Shift'
+    $shiftWin = Find-Window $shell.Process '凯瑟琳值勤表'
+    if (-not $shiftWin) { throw '凯瑟琳值勤表窗没出现（跳转失败）' }
     Start-Sleep -Milliseconds 800
     $count3 = Count-Windows $shell.Process.Id
     Write-Output "    windows=$count3"
     Bring-Front $shell.Handle
-    $results += Shot 'ui01b-3-eff-about.png'
+    $results += Shot 'ui01b-3-eff-shift.png'
 
     # ---- 4) 接缝放大：只裁启动器右边缘那一竖条 ----
     Write-Output '4) 接缝放大'
@@ -351,7 +351,7 @@ try {
     Write-Output '5) 经典模式'
     Select-Element $shell.Root 'Launcher_ModeToggle_Classic'
     Start-Sleep -Milliseconds 900
-    Invoke-Element $shell.Root 'Launcher_Card_Demo'
+    Invoke-Element $shell.Root 'Launcher_Card_Dragon'
     Start-Sleep -Milliseconds 500
     Invoke-Element $shell.Root 'Launcher_Card_Settings'
     Start-Sleep -Milliseconds 900
@@ -371,11 +371,11 @@ try {
 
     # ---- 7) 跟随：拖动前后对比 ----
     Write-Output '7) 跟随对比'
-    Invoke-Element $shell.Root 'Launcher_Card_Demo'
+    Invoke-Element $shell.Root 'Launcher_Card_Shift'
     Start-Sleep -Milliseconds 800
     $launcherRect = $shell.Root.Current.BoundingRectangle
     $followBefore = @{}
-    foreach ($t in @('演示', '设置')) {
+    foreach ($t in @('凯瑟琳值勤表', '设置')) {
         $w = Find-Window $shell.Process $t
         if ($w) { $followBefore[$t] = $w.Current.BoundingRectangle }
     }
@@ -386,7 +386,7 @@ try {
     Start-Sleep -Milliseconds 1500
     Bring-Front $shell.Handle
     $results += Shot 'ui01b-7b-follow-after.png'
-    foreach ($t in @('演示', '设置')) {
+    foreach ($t in @('凯瑟琳值勤表', '设置')) {
         $w = Find-Window $shell.Process $t
         if ($w -and $followBefore.ContainsKey($t)) {
             $after = $w.Current.BoundingRectangle

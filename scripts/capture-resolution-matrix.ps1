@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 Dragon Butler v2 · 分辨率 × DPI 矩阵
 
@@ -243,13 +243,13 @@ try {
             $winH = $rect.Bottom - $rect.Top
             $dpi = [DisplayNative]::GetDpiForWindow($handle)
 
-            # v2 UI01 起关于页在「关于」窗里，不在启动器上。先点开那张卡，
+    # v2 UI01 起关于页在「关于」窗里；v2 B2 起它整块搬进设置页最下面。先点开设置卡，
             # 再去同一进程的顶层窗里找它——找不到就说明卡片或窗口没起来。
             $soulLen = 0; $soulW = 0
             try {
                 $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
                 $cardCond = New-Object System.Windows.Automation.PropertyCondition(
-                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_About')
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_Settings')
                 $card = $null
                 for ($k = 0; $k -lt 40; $k++) {
                     $card = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cardCond)

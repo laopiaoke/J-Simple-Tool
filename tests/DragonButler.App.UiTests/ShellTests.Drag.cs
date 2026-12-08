@@ -35,7 +35,7 @@ public sealed partial class ShellTests
     public void 效率模式_功能窗拖不走()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -69,7 +69,7 @@ public sealed partial class ShellTests
     public void 经典模式_功能窗能单独拖()
     {
         using var shell = Shell.Launch(LauncherMode.Classic);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 

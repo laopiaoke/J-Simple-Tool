@@ -106,19 +106,20 @@
                     </StackPanel>
                 </Button>
 
-                    <!-- 真机联调卡（v2 / M1R）。和「一条龙」的区别：那条用虚拟时钟演示
-                         判定机，这条盯的是真实进程与真实磁盘。 -->
-                    <Button x:Name="CardRealRun"
+                    <!-- 凯瑟琳值勤表（v2 / B2）：原来的「定时启动 + 排班表」，从一条龙窗里
+                         独立成一张卡。凯瑟琳是冒险家协会那个值守台后面的人——你几点来、
+                         她就在那儿，跟你几点跑是同一件事。 -->
+                    <Button x:Name="CardShift"
                         Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_RealRun"
-                        AutomationProperties.Name="真机"
-                        Click="CardRealRun_Click">
+                        AutomationProperties.AutomationId="Launcher_Card_Shift"
+                        AutomationProperties.Name="凯瑟琳值勤表"
+                        Click="CardShift_Click">
                     <StackPanel>
-                        <TextBlock Text="真机"
+                        <TextBlock Text="凯瑟琳值勤表"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="盯真实进程，不模拟"
+                        <TextBlock Text="几点开跑、几点收工，排好就不用管"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"
@@ -126,18 +127,39 @@
                     </StackPanel>
                 </Button>
 
-                    <!-- 演示卡 -->
-                    <Button x:Name="CardDemo"
+                    <!-- 米游社（v2 / B2）：占位卡。只开一扇窗说清「还在准备中」，
+                         底下没有任何功能代码——用户明确说不着急做，将来照现成的实现来。 -->
+                    <Button x:Name="CardMiyoushe"
                         Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Demo"
-                        AutomationProperties.Name="演示"
-                        Click="CardDemo_Click">
+                        AutomationProperties.AutomationId="Launcher_Card_Miyoushe"
+                        AutomationProperties.Name="米游社"
+                        Click="CardMiyoushe_Click">
                     <StackPanel>
-                        <TextBlock Text="演示"
+                        <TextBlock Text="米游社"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="空的窗，证明卡能开窗"
+                        <TextBlock Text="功能开发中，先占个位置"
+                                   FontSize="11"
+                                   Margin="0,3,0,0"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextDimBrush}" />
+                    </StackPanel>
+                </Button>
+
+                    <!-- 插件卡（v2 / B2）：诚实显示「v2 还没有插件运行环境」，
+                         并把规范文档的位置写出来。这一轮只写规范，不写加载器。 -->
+                    <Button x:Name="CardPlugin"
+                        Style="{StaticResource LauncherCard}"
+                        AutomationProperties.AutomationId="Launcher_Card_Plugin"
+                        AutomationProperties.Name="插件"
+                        Click="CardPlugin_Click">
+                    <StackPanel>
+                        <TextBlock Text="插件"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="让别人写的小工具挂进来"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"
@@ -157,25 +179,6 @@
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="卡住多久算卡、窗口怎么摆、深浅色"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
-
-                    <!-- 关于卡 -->
-                    <Button x:Name="CardAbout"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_About"
-                        AutomationProperties.Name="关于"
-                        Click="CardAbout_Click">
-                    <StackPanel>
-                        <TextBlock Text="关于"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="功能说明与版本"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"

@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 Dragon Butler v2 · DPI 矩阵实测
 
@@ -163,7 +163,7 @@ try {
         $winH = $rect.Bottom - $rect.Top
         $winDpi = [DisplayNative]::GetDpiForWindow($handle)
 
-        # UIA 量「关于」页的说明文字：它必须放得下、不被截断。
+        # UIA 量设置页最下面「关于」那块的说明文字：它必须放得下、不被截断。
         # v2 / UI01b 起关于页不再是一句标语，改成「功能说明 + 当前状态 + 版本号」，
         # 所以这里量的是状态那一行（控件 id 叫 About_StateText），判据是「非空且放得下」，
         # 不再按字数比对——文案会随版本改，控件在不在不会。
@@ -173,7 +173,7 @@ try {
         try {
             $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
             $cardCond = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_About')
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_Settings')
             $card = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cardCond)
             if ($card) {
                 $card.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()

@@ -38,19 +38,21 @@ public sealed partial class ShellTests
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700);
 
-    /// <summary>六个必须能点到的入口。少一个就等于那一档功能没有入口。</summary>
+    /// <summary>八个必须能点到的入口：五张卡 + 两个模式键 + 退出。少一个就等于那一档功能没有入口。</summary>
     private static readonly string[] RequiredIds =
     {
-        "Launcher_Card_Demo",
+        "Launcher_Card_Dragon",
+        "Launcher_Card_Shift",
+        "Launcher_Card_Miyoushe",
+        "Launcher_Card_Plugin",
         "Launcher_Card_Settings",
-        "Launcher_Card_About",
         "Launcher_ModeToggle_Efficiency",
         "Launcher_ModeToggle_Classic",
         "Launcher_ExitButton",
     };
 
     [Fact]
-    public void 启动器_六个入口都在()
+    public void 启动器_八个入口都在()
     {
         using var shell = Shell.Launch();
         Window launcher = shell.Launcher;
@@ -59,6 +61,26 @@ public sealed partial class ShellTests
         Assert.Equal("Launcher_Window", launcher.Properties.AutomationId.ValueOrDefault);
 
         foreach (string id in RequiredIds) Find(launcher, id);
+    }
+
+    /// <summary>
+    /// 删掉的那两张卡不许偷偷回来：演示和关于都不在启动器里了（关于搬进了设置页）。
+    ///
+    /// <para>
+    /// 这条是给"删干净"留的证据。以后谁把卡片加回来，这里先红，
+    /// 而不是等用户点了发现又多了两个入口。
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void 启动器_没有演示卡和关于卡()
+    {
+        using var shell = Shell.Launch();
+        Window launcher = shell.Launcher;
+
+        foreach (string gone in new[] { "Launcher_Card_Demo", "Launcher_Card_About", "Launcher_Card_RealRun" })
+        {
+            Assert.Null(FindOrNull(launcher, gone));
+        }
     }
 
     /// <summary>
@@ -75,7 +97,7 @@ public sealed partial class ShellTests
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
 
-        foreach (string card in new[] { "Launcher_Card_Demo", "Launcher_Card_Settings", "Launcher_Card_About" })
+        foreach (string card in new[] { "Launcher_Card_Miyoushe", "Launcher_Card_Shift", "Launcher_Card_Settings" })
         {
             Click(shell.Launcher, card);
             Thread.Sleep(Settle);
@@ -92,14 +114,14 @@ public sealed partial class ShellTests
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
 
-        Click(shell.Launcher, "Launcher_Card_Demo");
-        Assert.True(shell.WaitForFeatureWindow(total: 1), "点演示卡之后没有出现功能窗");
+        Click(shell.Launcher, "Launcher_Card_Shift");
+        Assert.True(shell.WaitForFeatureWindow(total: 1), "点凯瑟琳值勤表卡之后没有出现功能窗");
         Thread.Sleep(Settle);
 
-        Window? demo = shell.SingleFeatureWindow();
-        Assert.NotNull(demo);
-        Assert.Equal("演示", demo!.Name);
-        var boxBefore = demo.BoundingRectangle;
+        Window? shift = shell.SingleFeatureWindow();
+        Assert.NotNull(shift);
+        Assert.Equal("凯瑟琳值勤表", shift!.Name);
+        var boxBefore = shift.BoundingRectangle;
 
         Click(shell.Launcher, "Launcher_Card_Settings");
         Thread.Sleep(Settle + Settle);
@@ -121,7 +143,7 @@ public sealed partial class ShellTests
     public void 关掉功能窗_主程序还活着()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         Window? demo = shell.SingleFeatureWindow();
@@ -138,7 +160,7 @@ public sealed partial class ShellTests
     public void 效率模式_功能窗贴着启动器右边缘()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -157,7 +179,7 @@ public sealed partial class ShellTests
     public void 拖动启动器_效率模式下停泊窗跟着走()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -187,7 +209,7 @@ public sealed partial class ShellTests
     public void 效率模式_连续拖动三段_每一段都还贴着()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -237,7 +259,7 @@ public sealed partial class ShellTests
     public void 两种模式来回切三次_不留残窗且仍然贴着()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -308,7 +330,7 @@ public sealed partial class ShellTests
     public void 经典模式_拖启动器不带功能窗()
     {
         using var shell = Shell.Launch(LauncherMode.Classic);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -335,7 +357,7 @@ public sealed partial class ShellTests
     {
         using var shell = Shell.Launch(LauncherMode.Classic);
 
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Click(shell.Launcher, "Launcher_Card_Settings");
         Assert.True(shell.WaitForFeatureWindow(total: 2));
@@ -350,7 +372,7 @@ public sealed partial class ShellTests
     {
         using var shell = Shell.Launch(LauncherMode.Classic);
 
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Click(shell.Launcher, "Launcher_Card_Settings");
         Assert.True(shell.WaitForFeatureWindow(total: 2));
@@ -367,7 +389,7 @@ public sealed partial class ShellTests
     public void 切到经典模式_窗口不再贴在启动器边上()
     {
         using var shell = Shell.Launch(LauncherMode.Efficiency);
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
@@ -406,7 +428,7 @@ public sealed partial class ShellTests
     public void 点退出_进程结束且不留窗口()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Demo");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         Click(shell.Launcher, "Launcher_ExitButton");

@@ -1,4 +1,4 @@
-﻿# v2 / UI01 窄屏截图：把分辨率压到最小的几档，拍启动器不越界、关于页文字不被裁掉。
+# v2 / UI01 窄屏截图：把分辨率压到最小的几档，拍启动器不越界、设置页「关于」那块文字不被裁掉。
 #
 # 复用 scripts/display-native.ps1 的 P/Invoke（切换分辨率 / 量工作区）。
 # 窄屏上桌面图标更占地方，所以截图前先把别的顶层窗最小化，拍完还原。
@@ -142,7 +142,7 @@ try {
             $card = $root.FindFirst(
                 [System.Windows.Automation.TreeScope]::Descendants,
                 (New-Object System.Windows.Automation.PropertyCondition(
-                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_About')))
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_Settings')))
             if ($card) { break }
             Start-Sleep -Milliseconds 200
         }

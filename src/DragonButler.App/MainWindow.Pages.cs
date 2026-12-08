@@ -169,6 +169,11 @@ public partial class MainWindow
         // 所以并进设置窗，不另开一屏。
         panel.Children.Add(M1.AutoStartPanel.Build(_store, out _));
 
+        // v2 / B2：原来首页那张「关于」卡删掉了，内容挪到这里。
+        // 挪而不是删：用户点「关于」是想确认「这软件干什么、我这版到哪一步了」，
+        // 这两件事不该跟着一张卡一起消失。
+        panel.Children.Add(BuildAboutSection());
+
         return panel;
     }
 
@@ -259,24 +264,39 @@ public partial class MainWindow
         return box;
     }
     /// <summary>
-    /// 关于窗：写清这是什么、现在做到哪一步、版本号。
+    /// 设置窗末尾的「关于」一块：写清这是什么、现在做到哪一步、版本号。
     ///
     /// <para>
-    /// 这里不再放任何仪式性文案。用户点「关于」是想确认两件事——
-    /// 这软件是干什么的、我这版到什么程度了，一行一句回答就够。
-    /// 文字按正常 WPF 排版换行，不做「必须单行」之类的强约束。
+    /// v2 / B2：原来首页第五张卡是「关于」，这一轮卡删了，内容整块搬进设置页。
+    /// 搬的理由：用户要去设置页找的已经是「这台电脑上这软件怎么工作」，
+    /// 而「这是什么东西、什么版本」属于同一类问题，不值得为它单开一扇窗。
+    /// </para>
+    ///
+    /// <para>
+    /// 这里不放任何仪式性文案，也不做「必须单行」的排版约束。两个控件的
+    /// AutomationId（<c>About_StateText</c> / <c>About_VersionText</c>）保持不变，
+    /// 界面测试与 DPI 取证脚本都靠它们定位。
     /// </para>
     /// </summary>
-    private static UIElement AboutBody()
+    private static UIElement BuildAboutSection()
     {
-        var panel = new StackPanel();
+        var panel = new StackPanel { Margin = new Thickness(0, 22, 0, 0) };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "关于",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+        });
 
         panel.Children.Add(new TextBlock
         {
             Text = "J的简单工具",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 10, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         });
 
@@ -287,17 +307,18 @@ public partial class MainWindow
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 12,
             LineHeight = 20,
-            Margin = new Thickness(0, 10, 0, 0),
+            Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         });
 
         var state = new TextBlock
         {
-            Text = "当前状态：骨架阶段，窗口与卡片已经能跑；一条龙、规则、推送等功能从 M1 起逐个接上。",
+            Text = "当前状态：一条龙、开机自启、定时与排班、关机守卫都能用；"
+                 + "失败推送还没有真实通道，插件这一轮只出了规范，米游社只占了个位置。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 12,
             LineHeight = 20,
-            Margin = new Thickness(0, 14, 0, 0),
+            Margin = new Thickness(0, 12, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         };
         System.Windows.Automation.AutomationProperties.SetAutomationId(state, "About_StateText");
@@ -308,7 +329,7 @@ public partial class MainWindow
             Text = AboutVersion,
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
-            Margin = new Thickness(0, 14, 0, 0),
+            Margin = new Thickness(0, 12, 0, 0),
             TextWrapping = TextWrapping.Wrap,
             Foreground = Theme.ThemePalette.TextDim,
         };

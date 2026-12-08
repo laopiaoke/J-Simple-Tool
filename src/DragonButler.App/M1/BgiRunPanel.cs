@@ -8,11 +8,10 @@ using DragonButler.Core.M1;
 namespace DragonButler.App.M1;
 
 /// <summary>
-/// 「一条龙真机」那一屏：真的把 BetterGI 开起来，真的等它跑完。
+/// 一条龙那一屏：真的把 BetterGI 开起来，真的等它跑完。
 ///
 /// <para>
-/// 与 <see cref="RealRunPanel"/> 的分工：那张盯的是一个**已经在跑**的东西（下载器、启动器），
-/// 这张是我们自己按「开始跑」开出来的。界面上的每一句话都必须能被用户拿去核对：
+/// 界面上的每一句话都必须能被用户拿去核对：
 /// 开的哪个程序、带的什么参数、认哪一行字算跑完。
 /// </para>
 /// </summary>
@@ -128,7 +127,7 @@ internal static class BgiRunPanel
 
         refresh = () =>
         {
-            (string text, Brush brush) = DragonRunPanel.DescribePhase(session.Supervisor);
+            (string text, Brush brush) = DescribePhase(session.Supervisor);
             state.Text = text;
             state.Foreground = brush;
 
@@ -296,4 +295,27 @@ internal static class BgiRunPanel
         AutomationProperties.SetAutomationId(b, automationId);
         return b;
     }
+
+    /// <summary>
+    /// 九种内部状态说成人话。顺序与 <see cref="RunPhase"/> 一致，但界面只给四种：
+    /// 运行中 / 已失败 / 无进展 / 已完成——种子阶段（Launching、WaitingAfterExit）
+    /// 归到「运行中」，因为用户不关心内部走到哪一步。
+    ///
+    /// <para>
+    /// 这段原来住在已删掉的演示面板里。搬过来是因为只剩它一个调用方了：
+    /// 一张表两处用的时候放谁都行，只剩一处用的时候，表就该跟着调用方走。
+    /// </para>
+    /// </summary>
+    internal static (string Text, Brush Brush) DescribePhase(RunSupervisor sup) => sup.Phase switch
+    {
+        RunPhase.Idle => ("还没开始", Secondary),
+        RunPhase.Launching => ("正在启动", Secondary),
+        RunPhase.Running => ("运行中", Primary),
+        RunPhase.WaitingAfterExit => ("运行中 · 进程已退出，等完成信号", Warn),
+        RunPhase.Succeeded => ("已完成", Good),
+        RunPhase.Failed => ("已失败", Bad),
+        RunPhase.NoProgress => ("卡住不动了 · 已经喊过你一次", Warn),
+        RunPhase.Stopped => ("已停止", Secondary),
+        _ => ("未知", Secondary),
+    };
 }

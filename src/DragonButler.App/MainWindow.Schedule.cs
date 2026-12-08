@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -10,12 +11,11 @@ using DragonButler.Core.M2;
 namespace DragonButler.App;
 
 /// <summary>
-/// 启动器里与「定时启动」有关的那部分。
+/// 启动器里与「凯瑟琳值勤表」（定时与排班）有关的那部分。
 ///
 /// <para>
-/// 从 <c>MainWindow.xaml.cs</c> 拆出来，理由同 <c>MainWindow.RealRun.cs</c>：
-/// 那个文件已经接近 20 KB 的闸门上限，而定时这一块自成一段，
-/// 放在一起看反而更难找。
+/// 从 <c>MainWindow.xaml.cs</c> 拆出来：那个文件已经接近 20 KB 的闸门上限，
+/// 而排班这一块自成一段，放在一起看反而更难找。
 /// </para>
 /// </summary>
 public partial class MainWindow
@@ -29,6 +29,9 @@ public partial class MainWindow
     /// <summary>排班表那一块的刷新。和 _scheduleRefresh 分开：上面那块和下面那张表各自重画。</summary>
     private Action? _scheduleBoardRefresh;
 
+    /// <summary>一条龙窗里那行只读的「下一次：××」的刷新。两个窗口各刷各的。</summary>
+    private Action? _nextShiftRefresh;
+
     /// <summary>一条龙真跑的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
     private BgiRunSession? _bgi;
 
@@ -36,11 +39,38 @@ public partial class MainWindow
     private Action? _bgiRefresh;
 
     /// <summary>
-    /// 「一条龙」这张卡：真的把 BetterGI 开起来跑一趟，外加「每天几点跑」。
+    /// 一条龙那张卡用的「卡住」阈值：读设置里那一项（默认 10 分钟）。
     ///
     /// <para>
-    /// 定时那一块放在同一个窗口里，因为它跑的就是这条一条龙——分开放的话，
-    /// 用户设完时间还得跳到别处去确认「下次几点」。
+    /// 环境变量 <c>DRAGONBUTLER_DRAGON_THRESHOLD_SECONDS</c> 是联调钩子，能让「卡住」秒级触发；
+    /// 用户面这一项走设置，最小 1 分钟，免得手滑成 0 之后一直在喊。
+    /// </para>
+    ///
+    /// <para>
+    /// 这段原来住在已删掉的「真机」卡里。搬到这儿是因为它现在唯一的调用方是一条龙——
+    /// 阈值是「这条一条龙多久算卡」，跟「盯哪个进程」没关系。
+    /// </para>
+    /// </summary>
+    private TimeSpan DragonThreshold(ShellSettings settings)
+    {
+        string? raw = Environment.GetEnvironmentVariable("DRAGONBUTLER_DRAGON_THRESHOLD_SECONDS");
+        if (!string.IsNullOrWhiteSpace(raw)
+            && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds > 0)
+        {
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        return TimeSpan.FromMinutes(ShellSettings.ClampNoProgressMinutes(settings.NoProgressMinutes));
+    }
+
+    /// <summary>
+    /// 「一条龙」这张卡：真的把 BetterGI 开起来跑一趟。
+    ///
+    /// <para>
+    /// v2 / B2：定时那一块搬走了，独立成「凯瑟琳值勤表」卡。这里只留一行只读的
+    /// 「下一次：××」，点它跳到值勤表——想看下一次又不想翻两张卡的人有这一行就够了，
+    /// 而排班表的增删改只发生在值勤表那一扇窗里，一处输入、一处留痕。
     /// </para>
     /// </summary>
     private void CardDragon_Click(object sender, RoutedEventArgs e)
@@ -67,7 +97,7 @@ public partial class MainWindow
             () => session.Stop("用户点了停下"),
             out _bgiRefresh));
 
-        host.Children.Add(BuildScheduleSection());
+        host.Children.Add(BuildNextShiftLine());
         host.Children.Add(BuildShutdownSection());
 
         // v2 / R4：静音那一块排在关机下面。理由：关机是最后一道，静音属于「跑的时候怎么待着」，
@@ -92,6 +122,85 @@ public partial class MainWindow
             host,
             "真的把 BetterGI 开起来跑这条配置。认日志里那一行「一条龙和配置组任务结束」为跑完。");
     }
+
+    /// <summary>
+    /// 「凯瑟琳值勤表」这张卡：几点开跑、几点收工，都在这扇窗里排。
+    ///
+    /// <para>
+    /// v2 / B2：这一块原来挂在一条龙窗里。搬出来的理由不是「一卡一窗」的形式洁癖，
+    /// 而是排班这件事本身就跨着好几件事（开跑、关机、以后还会更多的动作），
+    /// 塞在「这一趟跑得怎么样」的窗口下面，用户要排一次班得先看一堆跟排班无关的读数。
+    /// </para>
+    ///
+    /// <para>
+    /// 开跑链路一个字没动：<see cref="StartDragonCore"/> 与 <c>_bgi</c> 仍是唯一入口，
+    /// 这一扇窗只是把「什么时候该跑」交出去，跑还是那一趟跑。
+    /// </para>
+    /// </summary>
+    private void CardShift_Click(object sender, RoutedEventArgs e)
+    {
+        EnsureSchedule();
+
+        var host = new StackPanel();
+        host.Children.Add(BuildScheduleSection());
+
+        _manager!.Open(
+            "shift",
+            "凯瑟琳值勤表",
+            host,
+            "到点自己开跑，不用你爬起来按。时间按这台电脑的钟算。");
+    }
+
+    /// <summary>
+    /// 一条龙窗里那行只读的「下一次：××」。
+    ///
+    /// <para>
+    /// 只读：这里不放输入框、不放保存按钮，改时间只有值勤表一处能改。
+    /// 没有排班时显示「暂无排班」，不是空白也不是整行消失——一行字忽然不见，
+    /// 用户第一反应是界面坏了，而不是「我没排班」。
+    /// </para>
+    ///
+    /// <para>
+    /// 刷新各自独立：这行自己订阅 <see cref="ScheduleRunner.Changed"/>，
+    /// 不去借值勤表那扇窗的刷新委托。两扇窗互相驱动的话，谁先关谁就把对方的刷新带走。
+    /// </para>
+    /// </summary>
+    private UIElement BuildNextShiftLine()
+    {
+        ScheduleRunner runner = EnsureSchedule();
+
+        var line = new Button
+        {
+            Style = (Style)Application.Current.FindResource("PanelButton"),
+            Height = 30,
+            Padding = new Thickness(12, 0, 12, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 16, 0, 0),
+            FontSize = 11.5,
+            ToolTip = "点一下打开凯瑟琳值勤表，在那儿排班。",
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(line, "Dragon_NextShift");
+        System.Windows.Automation.AutomationProperties.SetName(line, "下一次排班");
+        line.Click += (_, _) => CardShift_Click(this, new RoutedEventArgs());
+
+        var refresh = new Action(() =>
+        {
+            // 没有排班时明确写「暂无排班」。DescribeNext 在没有下一次时给的是
+            // 「还没有排班。」，那句话在值勤表里当摘要合适，摆在这一行按钮上太长。
+            line.Content = runner.NextAt is null ? "暂无排班" : runner.DescribeNext();
+        });
+        _nextShiftRefresh = refresh;
+
+        runner.Changed -= _onScheduleChangedForNextLine;
+        _onScheduleChangedForNextLine = () => _nextShiftRefresh?.Invoke();
+        runner.Changed += _onScheduleChangedForNextLine;
+
+        refresh();
+        return line;
+    }
+
+    /// <summary>这行「下一次」自己的订阅。存成字段是为了重复开卡时不叠加订阅者。</summary>
+    private Action? _onScheduleChangedForNextLine;
 
     private void OnBgiChanged()
     {
@@ -276,15 +385,18 @@ public partial class MainWindow
     /// </summary>
     private static bool? AskBusyAtDue(string question) => BusyAsk.Ask(question);
 
-    /// <summary>造出「定时启动」那一块，并把它接进当前的刷新链。</summary>
-    private UIElement BuildScheduleSection()    {
+    /// <summary>造出「定时启动」那一块，并把它接进值勤表那扇窗的刷新链。</summary>
+    private UIElement BuildScheduleSection()
+    {
         ScheduleRunner runner = EnsureSchedule();
         UIElement section = SchedulePanel.Build(runner, out Action refresh);
-        _scheduleRefresh = () =>
-        {
-            refresh();
-            _bgiRefresh?.Invoke();
-        };
+
+        // v2 / B2：这里不再顺手重画一条龙窗。
+        //
+        // 以前两扇窗是同一扇，重画一处等于重画另一处；现在分开之后如果还串着，
+        // 关掉值勤表再开一条龙，_scheduleRefresh 就指向一份已经不在屏幕上的控件，
+        // 刷的是空气。两个窗口各刷各的，跨窗口的联动只走下面那条 runner.Changed。
+        _scheduleRefresh = refresh;
         return WrapScheduleSections(section, runner);
     }
 

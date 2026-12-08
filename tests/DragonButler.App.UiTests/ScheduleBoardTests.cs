@@ -29,10 +29,14 @@ public sealed partial class ShellTests
         "Shift_Hint",
     };
 
-    private static Window OpenDragon(Shell shell)
+    /// <summary>
+    /// 打开「凯瑟琳值勤表」。v2 / B2：排班表从一条龙窗搬到了这一扇窗，
+    /// 这条路径也就跟着搬——排班只在这一处改，测试也只在那一处找控件。
+    /// </summary>
+    private static Window OpenShift(Shell shell)
     {
-        Click(shell.Launcher, "Launcher_Card_Dragon");
-        Assert.True(shell.WaitForFeatureWindow(total: 1), "点一条龙卡之后没有出现功能窗");
+        Click(shell.Launcher, "Launcher_Card_Shift");
+        Assert.True(shell.WaitForFeatureWindow(total: 1), "点凯瑟琳值勤表卡之后没有出现功能窗");
         return shell.SingleFeatureWindow()!;
     }
 
@@ -40,7 +44,7 @@ public sealed partial class ShellTests
     public void 排班表_那几样东西都在界面上()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         foreach (string id in ShiftIds)
         {
@@ -52,7 +56,7 @@ public sealed partial class ShellTests
     public void 排班表_内置那条在旁边那块改这里只显示()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         // 内置的「每天定时跑一条龙」在表上看得见（用户要能确认它还在），
         // 但这里不给输入框——同一个时间只允许一个地方改。
@@ -65,7 +69,7 @@ public sealed partial class ShellTests
     public void 排班表_加一条就落盘而且重开还在()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         TextBox time = Find(feature, "Shift_NewTime").AsTextBox();
         time.Text = "05:20";
@@ -86,9 +90,7 @@ public sealed partial class ShellTests
         Assert.NotNull(Find(feature, "Shift_Time_" + added.Id));
 
         // 关掉窗口再从启动器点开：还在。
-        Click(shell.Launcher, "Launcher_Card_About");
-        Assert.True(shell.WaitForFeatureWindow(total: 1));
-        Window again = OpenDragon(shell);
+        Window again = OpenShift(shell);
         Assert.NotNull(Find(again, "Shift_Time_" + added.Id));
     }
 
@@ -96,7 +98,7 @@ public sealed partial class ShellTests
     public void 排班表_同一分钟同一个动作会被拦住()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         // 先加一条 06:10 开跑。
         TextBox time = Find(feature, "Shift_NewTime").AsTextBox();
@@ -130,7 +132,7 @@ public sealed partial class ShellTests
     public void 排班表_删掉之后表上文件和内存都没有()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         TextBox time = Find(feature, "Shift_NewTime").AsTextBox();
         time.Text = "07:40";
@@ -161,7 +163,7 @@ public sealed partial class ShellTests
     public void 排班表_关掉一个班次只是关掉不是删掉()
     {
         using var shell = Shell.Launch();
-        Window feature = OpenDragon(shell);
+        Window feature = OpenShift(shell);
 
         TextBox time = Find(feature, "Shift_NewTime").AsTextBox();
         time.Text = "08:30";
