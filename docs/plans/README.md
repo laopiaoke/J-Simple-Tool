@@ -14,4 +14,5 @@
 | [`m1-criteria.md`](m1-criteria.md) | M1 判据清单：11/27 三故障（X-05 定时未触发 / X-06 崩溃未判定 / X-07 七小时盲区）逐条转成可机器判定的验收标准，M1 任务书的直接输入 |
 | [`v2-rule-engine.md`](v2-rule-engine.md) | v2 M2 规则引擎一页设计：规则形态、并发策略、迁移边界与兼容 |
 | [`v2-ui-spec.md`](v2-ui-spec.md) | v2 界面规范一页纸：深浅两套色值、字号层级、间距圆角、按钮开关样式、主题接线方式（U1 定稿） |
+| [`v2-b1-miyoushe-signin.md`](v2-b1-miyoushe-signin.md) | B1 米游社签到方案（**已批准，路线 A**）：凭据加密存放、绝不出本机的边界，以及必须先拍的岔路口 |
 | [`note-file-review-digest.md`](note-file-review-digest.md) | 上一段长会话（v1.41 → v2 U1-补，48 轮）的整理稿：时间线、实测数字与踩过的坑 |
