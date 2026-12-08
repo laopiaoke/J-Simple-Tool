@@ -27,7 +27,7 @@
 
 ### 3. 一条龙窗新增只读「下一次」提示
 
-`MainWindow.xaml` 里加了一行 `Dragon_NextShift`，只读、可点，点击跳到凯瑟琳值勤表卡。两条行为断言写进测试：
+`MainWindow.xaml` 里加了一行 `Dragon_NextShift`，只读、可点，点击跳到凯瑟琳值勤表卡。两条行为断言本来该写进测试，**当时没写**——见文末「补课」一节：
 
 - 没有排班任务时显示「暂无排班」，不是空白也不是消失；
 - 排班增删改后这行跟着刷新，不出现显示了过期时间的旧数据。
@@ -81,6 +81,10 @@
 
 最终：Core xUnit **304 条**、FlaUI **73 条**，全过。
 
+> 补课：上面「73 条」是不含那两条断言的口径——B2 合并时 `Dragon_NextShift` 的断言其实一条都没写，
+> 报告先写了「写进测试」。合并后补的 `fix/v2-b2-next-shift-line`（合并提交 `08fd80d`）补上三条，
+> FlaUI 变成 **76 条**。详见文末「补课」。
+
 ## 三、回归与证据
 
 ```
@@ -127,3 +131,33 @@
 - `src/DragonButler.App/MainWindow.Schedule.cs` + `M1/ScheduleBoard.cs`（排班表现已独立）
 - `tests/DragonButler.App.UiTests/ShellTests.cs` 的 `RequiredIds` 与三条删卡断言
 - `docs/plans/plugin-spec.md`（接插件加载器前必读）
+
+## 七、补课：`Dragon_NextShift` 的三条断言
+
+B2 合并时报告写着「两条行为断言写进测试」，实际 `tests/` 下搜 `Dragon_NextShift` 是 **0 命中**：
+实现写了，断言没写。更麻烦的是那行按钮当时挂了
+`AutomationProperties.SetName(line, "下一次排班")`，把 UIA 的 `Name` 钉成一句固定文字——
+就算后补测试去读它，读到的也永远是「下一次排班」，读不到「暂无排班」或具体时间。
+这种「看着验了其实没验」比没写更坏，所以本轮把它当缺陷修，而不是当补测。
+
+**改动**（分支 `fix/v2-b2-next-shift-line`，合并提交 `08fd80d`）：
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/DragonButler.App/MainWindow.Schedule.cs` | 去掉 `SetName`：`Button` 的 `Name` 默认取 `Content`，用户看什么、读屏幕读什么、测试读什么，是同一句话 |
+| `src/DragonButler.App/M1/ScheduleRunner.cs` | `NextAt` 只算 `Enabled` 的班次。关掉的那条 `ShiftClock` 也给它排了下一次（只是不响），拿它当「下一次」会写出一个不会发生的时间 |
+| `tests/DragonButler.App.UiTests/NextShiftLineTests.cs` | 新增三条：无排班写「暂无排班」；加 05:20 后跟着变、删掉后回到「暂无排班」；关掉的班次不算下一次 |
+| `tests/DragonButler.App.UiTests/ShellTests.Helpers.cs` | 加 `Shell.FeatureWindow(title)`：经典模式下两扇窗同开，按标题挑 |
+
+**为什么用经典模式**：效率模式下永远只有一扇功能窗，点值勤表就把一条龙窗换掉了，
+「另一个窗口改了排班、这一行跟着变」根本验不到。两扇窗同开才验得动跨窗刷新。
+
+**先红后绿**：把 `if (!rule.Enabled) continue;` 改成 `if (false && !rule.Enabled) continue;`，
+`一条龙窗_关掉的班次不算下一次` 当场 FAIL（`NextShiftLineTests.cs:121`），恢复后三条全绿。
+
+**口径**：`SchedulePlan.NextOccurrence` 一直是「关掉的不算下一次」，`ShiftClock` 是「关掉的照排但不响」。
+两个界面（一条龙窗那行、值勤表摘要）现在说的是同一件事。
+
+回归：`.scripts\verify.ps1 -Quick` 全绿，Core **304** / FlaUI **76**；
+CI run [`48069673558`](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/48069673558) success。
+截图重拍后 `docs/proto/b2_dragon_dark.png` 末尾那行是「暂无排班」（出厂无启用班次）。
