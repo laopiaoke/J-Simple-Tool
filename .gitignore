@@ -34,3 +34,6 @@ artifacts/
 # ---------- 测试产物 ----------
 TestResults/
 *.trx
+
+# ThoughtDAG 本地缓存
+.thoughtdag/

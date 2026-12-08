@@ -22,11 +22,11 @@
 
 ### 技术栈与路线
 
-| 决议 | 现状（2026-11-30 实测） |
+| 决议 | 现状（2026-12-08 实测） |
 |---|---|
 | 技术栈冻结：.NET 8 + WPF；CommunityToolkit.Mvvm；Microsoft.Extensions.Hosting；xUnit；FlaUI.UIA3。不讨论、不替换 | **五件套已就位**（M0 交付）：`src/DragonButler.App` 引 `CommunityToolkit.Mvvm 8.4.0` + `Microsoft.Extensions.Hosting 8.0.1`；`tests/DragonButler.Core.Tests` 引 xUnit；`tests/DragonButler.App.UiTests` 引 `FlaUI.UIA3 5.0.0`。v1 的 `Dragon Butler/` 仍是零第三方依赖（CI 依赖审计仍在跑，只对 v2 新工程放行白名单） |
 | 核心闭环：点 → 确认 → 放手 → 喊我 → 三行字（早上报告三行：昨晚几点开跑 / 跑完没有 / 电脑几点关） | 报告已存在（`MorningReportService.RenderText`），但**不是三行**：现在是「昨天跑了这些 / 异常与处理 / 配置组执行 / 每个工具 / 合计耗时」多段式。收成三行是待做项 |
-| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | **M0、UI01、M1、M1R/M1R-2、R1–R4 已完成**（`src/DragonButler.Core` / `src/DragonButler.App` / 两个测试工程 / 解决方案 / CI 双构建；Launcher 窄长条与效率/经典双模式；一条龙真机判定与日志推进判定、卡住判定、失败续跑；手动停止、定时、自动关机与 60 秒反悔、开机自启、运行时静音）。v1 已在跑真实任务的部分：一条龙、自启、启动最小化、托盘、设置备份、失败续跑、主题、失败推送。**未做：M2 规则引擎、M4 极客模式，以及 M5+ 里的黑屏** |
+| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | **M0、UI01、UI01b、M1、M1R/M1R-2、R1–R5、E1/E1-R、M2（第一阶段）、S1、U0/U1 已完成**（`src/DragonButler.Core` / `src/DragonButler.App` / 两个测试工程 / 解决方案 / CI 双构建；窄长条 Launcher 与效率/经典双模式；一条龙真机判定与日志推进判定、卡住判定、失败续跑；手动停止、定时、自动关机与反悔倒计时、开机自启、运行时静音、运行时关屏；`src/DragonButler.Core/M2/RuleEngine.cs` 规则引擎串行队列 + 去重 + 执行前判定 + 留痕，定时与关机都是规则表里的一条；S1 排班表；深色默认主题）。**未做：M3 推送真实通道（`IPushSink` 目前只有 `NoChannelPushSink`，全库没有第二个实现）、M4 极客模式（`M2/BusyAtDue.cs` 只是「到点忙不忙」的单点判定，不是完整极客门）、M5+ 其余项** |
 | 功能优先级铁律：一条龙是软件存在的理由，它完善前不做任何其他功能；定时 > 自启 > 最小化 | 一条龙已完成并在跑真实任务 |
 
 ### M0 四条拍板（2026-11-30，后续轮次一律照此）
@@ -43,13 +43,15 @@
 - 极客门后才解锁：条件{指定应用运行时不执行 / 鼠标键盘活跃时不执行} × 逻辑{全部满足 / 任一满足}。
 - 出厂预设三条：① 手动 → 跑一条龙 ② 一条龙结束 → 关机+通知 ③ 定时 → 关机（带守卫）。
 
-**现状**：`RuleEngine` / `RuleTrigger` / `TriggerKind` / `RuleAction` / `RuleStore` 全库零命中——规则引擎这一层代码还不存在。仓库现有的定时、收尾动作、挂起守卫是各自独立的服务，**不是**这套规则引擎的雏形，改它们不等于实现规则引擎。
+**现状（2026-12-08 实测）**：第一阶段已落地在 `src/DragonButler.Core/M2/`——`RuleDefinition`（`RuleTriggerKind` = Manual / AtTime / RunFinished，`RuleActionKind`）、`RuleEngine`（串行队列、40 秒去重窗口、执行前 `Precondition` 判定、后台线程经 `Dispatch` 交回界面线程、`RuleRunRecord` 留痕）、`RuleSeed`（出厂两条：`daily-run` 每天定时跑一条龙、`builtin-shutdown` 一条龙跑完就关机）、`SchedulePlan`（S1 排班表）、`BusyAtDue`（到点还在跑时问一句）。
+
+**还没做的**：极客门（条件 × 逻辑）整层不存在，`BusyAtDue` 只是「这一轮到点忙不忙」的单点判定；动作里 `Push` 没有真实通道（`IPushSink` 全库只有 `NoChannelPushSink`）；规则页横幅口号仍 0 命中。改规则层时以决议为准，`BusyAtDue` 不是极客门的雏形。
 
 ### 守卫弹窗（冻结）
 
 关机执行前 60 秒；大倒计时 + 动作说明 + 状态行（一条龙：已失败 / 仍在运行 / 已成功）；只有两个按钮 **[立即关机]**[取消今晚]；取消 = `shutdown /a`，只取消今晚，规则本身不动；每条规则带「执行前提醒 60 秒」开关，默认开。
 
-**现状**：已有 `WrapUpCountdown` + `WrapUpBar` 横条，倒计时 60 秒、`shutdown /a` 撤销、`DecisionLog` 留痕都在。**三处不一致**：① 是横条不是弹窗；② 按钮文案是「取消」/「立即执行」，不是「取消今晚」/「立即关机」；③ 状态行（一条龙已失败/仍在运行/已成功）没有——`TbWrapUpText` 只写「队列完成，60 秒后睡眠」。按决议改文案与加状态行属于待做项；改之前不要动，改的时候必须同步改 `ToolGridProbe` 里 `TbWrapUpText` 的断言。
+**现状**：v2 是 `src/DragonButler.App/M1/ShutdownPanel.cs` 的橙色横条（`barHead.Text = $"电脑将在 {left} 秒后关机"`），倒计时 `ShutdownCountdown`（默认 60 秒、`ClampSeconds` 限 1–600）、`shutdown /a` 撤销、`ShutdownJournal` 留痕都在，`MainWindow.Shutdown.cs` 把「关机」接到规则引擎的动作上。**三处与决议不一致**：① 是横条不是弹窗；② 唯一的按钮是「取消关机」，全库 0 处「立即关机」「取消今晚」；③ 决议要的状态行（一条龙已失败/仍在运行/已成功）没有，横条写的是关机动因。按决议改文案与加状态行属于待做项，改的时候同步改对应 UIA 断言。
 
 ### 去重与失败
 

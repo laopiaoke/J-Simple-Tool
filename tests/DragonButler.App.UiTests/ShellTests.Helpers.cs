@@ -80,7 +80,7 @@ public sealed partial class ShellTests
             //
             // 拿到的是「真正装着卡片的那扇窗」，不是 MainWindowHandle 挑的那扇：
             // 程序刚起时那个句柄可能指向一扇还没装内容的窗，后面拿它查控件会一直找不到。
-            Window? ready = WaitForWindowContaining(automation, process.Id, "Launcher_Card_Demo", TimeSpan.FromSeconds(25));
+            Window? ready = WaitForWindowContaining(automation, process.Id, "Launcher_Card_Shift", TimeSpan.FromSeconds(25));
             if (ready is null)
             {
                 TryKill(process);

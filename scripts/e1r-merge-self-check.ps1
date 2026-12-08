@@ -1,4 +1,4 @@
-﻿# v2 / E1-R 真机取证：效率模式下两扇窗是一个整体。
+# v2 / E1-R 真机取证：效率模式下两扇窗是一个整体。
 #
 # 验四件事：
 #   ① 效率模式拖功能窗 —— 拖不走（外力挪开就摆回，启动器也不跟着跑）
@@ -197,8 +197,8 @@ try {
   $lh = [IntPtr]$launcher.Current.NativeWindowHandle
   Start-Sleep -Milliseconds 900
 
-  $card = Find-ById $launcher 'Launcher_Card_Demo'
-  if (-not $card) { throw '找不到 Launcher_Card_Demo' }
+  $card = Find-ById $launcher 'Launcher_Card_Dragon'
+  if (-not $card) { throw '找不到 Launcher_Card_Dragon' }
   Invoke-El $card
   $feature = Find-FeatureWindow $proc.Id 'J的简单工具'
   if (-not $feature) { throw '功能窗没出现' }

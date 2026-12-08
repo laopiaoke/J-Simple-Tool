@@ -94,7 +94,7 @@ public sealed partial class ShellTests
         Thread.Sleep(Settle);
 
         // 换一张卡再回来，确认这一项真的写进了文件而不是只活在输入框里。
-        Click(shell.Launcher, "Launcher_Card_About");
+        Click(shell.Launcher, "Launcher_Card_Dragon");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Click(shell.Launcher, "Launcher_Card_Settings");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
@@ -119,7 +119,7 @@ public sealed partial class ShellTests
 
         // 换一张卡再回来：合并提交挂在「失去焦点」上，光在框里改字不算数（这是输入框的本分）。
         // 换回来时框是按磁盘上的值重建的，所以这一步也顺带验了「界面上显示的是真实值」。
-        Click(shell.Launcher, "Launcher_Card_About");
+        Click(shell.Launcher, "Launcher_Card_Dragon");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Click(shell.Launcher, "Launcher_Card_Settings");
         Assert.True(shell.WaitForFeatureWindow(total: 1));

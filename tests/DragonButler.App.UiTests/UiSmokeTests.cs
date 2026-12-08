@@ -71,13 +71,13 @@ public sealed partial class UiSmokeTests
 
             // 句柄那扇窗可能还没装内容，卡片在另一扇里。真正装着卡片的那扇才是启动器。
             Window? withCards = WaitUntil(
-                () => window.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_About")) is null
+                () => window.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_Settings")) is null
                     ? null
                     : window,
                 TimeSpan.FromSeconds(60));
             if (withCards is null)
             {
-                withCards = WaitForWindowContaining(automation, process.Id, "Launcher_Card_About", TimeSpan.FromSeconds(20));
+                withCards = WaitForWindowContaining(automation, process.Id, "Launcher_Card_Settings", TimeSpan.FromSeconds(20));
             }
 
             Assert.True(withCards is not null, "启动器把窗口交出来了，但卡片一直没进 UIA 树" + DescribeWindows(automation, process.Id));
@@ -85,15 +85,16 @@ public sealed partial class UiSmokeTests
 
 
 
-            // 2) 点开「关于」，说明文字与版本号在那一扇窗里
-            Find(window, "Launcher_Card_About").AsButton().Invoke();
+            // 2) 点开「设置」，「关于」那一块在设置页最下面
+            Find(window, "Launcher_Card_Settings").AsButton().Invoke();
 
-            // v2 / UI01b：关于页改成「功能说明 + 当前状态 + 版本号」，不再是一句标语。
+            // v2 / UI01b：关于改成「功能说明 + 当前状态 + 版本号」，不再是一句标语。
+            // v2 / B2：关于从首页搬进设置页，找它得先进设置窗。
             // 断言只认「这两样都在」，不绑具体措辞——文案会随版本改，控件在不在不会。
-            AutomationElement state = Find(automation, process.Id, "关于", "About_StateText");
-            Assert.False(string.IsNullOrWhiteSpace(state.Name), "关于页的当前状态那一行是空的");
+            AutomationElement state = Find(automation, process.Id, "设置", "About_StateText");
+            Assert.False(string.IsNullOrWhiteSpace(state.Name), "设置页「关于」的当前状态那一行是空的");
 
-            AutomationElement ver = Find(automation, process.Id, "关于", "About_VersionText");
+            AutomationElement ver = Find(automation, process.Id, "设置", "About_VersionText");
             Assert.Matches(@"^v\d+\.\d+", ver.Name);
 
             // 3) 真截图（带窗口镶边与任务栏）

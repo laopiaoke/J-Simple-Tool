@@ -34,8 +34,8 @@ public sealed partial class ShellTests
     public void 定时_那几样东西都在界面上()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Dragon");
-        Assert.True(shell.WaitForFeatureWindow(total: 1), "点一条龙卡之后没有出现功能窗");
+        Click(shell.Launcher, "Launcher_Card_Shift");
+        Assert.True(shell.WaitForFeatureWindow(total: 1), "点凯瑟琳值勤表卡之后没有出现功能窗");
 
         Window feature = shell.SingleFeatureWindow()!;
         foreach (string id in ScheduleIds)
@@ -48,7 +48,7 @@ public sealed partial class ShellTests
     public void 定时_两句限制写在界面上不藏起来()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         string text = Find(shell.SingleFeatureWindow()!, "Schedule_LimitsText").Name;
@@ -64,7 +64,7 @@ public sealed partial class ShellTests
     public void 定时_设了之后关掉窗口再打开还在()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         TextBox box = Find(shell.SingleFeatureWindow()!, "Schedule_TimeBox").AsTextBox();
@@ -75,9 +75,9 @@ public sealed partial class ShellTests
         Thread.Sleep(Settle);
 
         // 关掉功能窗、从启动器重新点开：时间和「下一次」都得还在。
-        Click(shell.Launcher, "Launcher_Card_About");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
-        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         Window feature = shell.SingleFeatureWindow()!;
@@ -102,7 +102,7 @@ public sealed partial class ShellTests
     public void 定时_取消之后说清楚而且时间还在()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         Window feature = shell.SingleFeatureWindow()!;
@@ -134,7 +134,7 @@ public sealed partial class ShellTests
     public void 定时_填错时间会说明白不吞掉()
     {
         using var shell = Shell.Launch();
-        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Click(shell.Launcher, "Launcher_Card_Shift");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
         Window feature = shell.SingleFeatureWindow()!;

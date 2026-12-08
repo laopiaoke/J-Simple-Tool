@@ -101,13 +101,6 @@ public partial class MainWindow : Window
         Top = Math.Max(work.Top + Margin, work.Top + (work.Height - Height) / 2);
     }
 
-    private void CardDemo_Click(object sender, RoutedEventArgs e)
-        => _manager!.Open(
-            "demo",
-            "演示",
-            DemoBody(),
-            "功能窗口骨架，内容待后续任务填充。");
-
     private void CardSettings_Click(object sender, RoutedEventArgs e)
         => _manager!.Open(
             "settings",
@@ -115,46 +108,77 @@ public partial class MainWindow : Window
             SettingsBody(),
             "改完立刻生效，都存在你自己的设置文件里。");
 
-    private void CardAbout_Click(object sender, RoutedEventArgs e)
-        => _manager!.Open(
-            "about",
-            "关于",
-            AboutBody(),
-            "v2 / UI01 骨架。业务功能从 M1 开始。");
     /// <summary>
-    /// 演示窗的正文：一句说明 + 一个按钮。按钮存在的意义是证明
-    /// 「卡片 → 窗口 → 交互」这条链路真的通着，不是一个静态截图。
+    /// 米游社：占位卡，只开一扇窗把话说清楚。
+    ///
+    /// <para>
+    /// 这张卡背后没有任何功能代码——用户说不着急做，将来照现成的实现走。
+    /// 但「点了没反应」是不许出现的，所以窗口照开，里面写清「还在准备中」，
+    /// 而不是做成一个点下去什么都不发生的按钮。
+    /// </para>
     /// </summary>
-    private static UIElement DemoBody()
+    private void CardMiyoushe_Click(object sender, RoutedEventArgs e)
+        => _manager!.Open(
+            "miyoushe",
+            "米游社",
+            NoticeBody(
+                "这个功能还在准备中",
+                "签到、看体力这些事还没接进来。现在点开这一屏只是告诉你位置留好了，"
+                + "不会连你的账号，也不用在这儿登录。",
+                "Miyoushe_StateText"),
+            "占位卡：这一轮只做了外观和这句提示，功能代码一行没写。");
+
+    /// <summary>
+    /// 插件：v2 还没有插件运行环境，所以这一屏只回答「规范在哪、现在能不能装」。
+    ///
+    /// <para>
+    /// 写清楚「现在还不能装」比画一个假的插件列表诚实：用户照着做而做不成，
+    /// 会以为是自己弄坏了。规范文档的位置写在这里，是因为想写插件的人
+    /// 第一步要的就是那一份。
+    /// </para>
+    /// </summary>
+    private void CardPlugin_Click(object sender, RoutedEventArgs e)
+        => _manager!.Open(
+            "plugin",
+            "插件",
+            NoticeBody(
+                "v2 还没有插件运行环境",
+                "规范和目录结构已经写好了，加载器还没接上——所以现在放进去的插件不会被运行。"
+                + "\n想看怎么写：仓库里的 docs/plans/plugin-spec.md。"
+                + "\n想装现成的：等下一版。",
+                "Plugin_StateText"),
+            "只写规范，没写加载器。这一屏不会去扫插件目录，也不会运行任何东西。");
+
+    /// <summary>
+    /// 一屏「只有一句话和一段说明」的正文，给占位卡用。
+    /// 标题一句人话、正文一段解释，两段都不带按钮——点了没反应的东西不该出现在这里。
+    /// </summary>
+    private static UIElement NoticeBody(string headline, string detail, string automationId)
     {
         var panel = new StackPanel();
 
         panel.Children.Add(new TextBlock
         {
-            Text = "功能窗口骨架，内容待后续任务填充",
+            Text = headline,
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
-            FontSize = 13,
-            LineHeight = 22,
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
         });
 
-        var button = new Button
+        var body = new TextBlock
         {
-            Content = "点我一下",
-            Width = 96,
-            Height = 30,
-            Margin = new Thickness(0, 14, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Style = (Style)Application.Current.FindResource("GhostBarButton"),
+            Text = detail,
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 12,
+            LineHeight = 20,
+            Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = DragonButler.App.Theme.ThemePalette.TextSecondary,
         };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(button, "Feature_DemoButton");
-        System.Windows.Automation.AutomationProperties.SetName(button, "点我一下");
-        button.Click += (_, _) => MessageBox.Show(
-            "这条链路是通的：卡片 → 窗口 → 按钮。",
-            "演示",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(body, automationId);
+        panel.Children.Add(body);
 
-        panel.Children.Add(button);
         return panel;
     }
 
