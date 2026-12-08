@@ -58,8 +58,26 @@ internal sealed class ScheduleRunner : IDisposable
     public IReadOnlyList<RuleDefinition> Rules { get; private set; }
 
     /// <summary>表上最早的下一次。没有班次是 null。</summary>
-    public DateTimeOffset? NextAt =>
-        _clock.Next.Count == 0 ? null : _clock.Next.Values.Min();
+    public DateTimeOffset? NextAt
+    {
+        get
+        {
+            // 只算开着的班次。关掉的那条也排着下一次，但它到点不响——
+            // 拿它当「下一次」会写出一句「下一次：明天 02:00」，到点什么都不发生。
+            // 班次表那边一直是这个口径（关掉的不算下一次），两边说的是同一件事。
+            IReadOnlyDictionary<string, DateTimeOffset> next = _clock.Next;
+            DateTimeOffset? earliest = null;
+
+            foreach (RuleDefinition rule in Rules)
+            {
+                if (!rule.Enabled) continue;
+                if (!next.TryGetValue(rule.Id, out DateTimeOffset at)) continue;
+                if (earliest is null || at < earliest) earliest = at;
+            }
+
+            return earliest;
+        }
+    }
 
     /// <summary>某一条班次到点了。参数是那条规则本身，界面据此知道该跑哪一条。</summary>
     public event Action<RuleDefinition>? Fire;

@@ -138,6 +138,22 @@ public sealed partial class ShellTests
             => WaitUntil(() => CountFeatureWindows() >= total, TimeSpan.FromSeconds(20));
 
         /// <summary>
+        /// 按标题找一扇功能窗。经典模式下一张卡一扇窗，标题就是卡名（「一条龙」「凯瑟琳值勤表」），
+        /// 这时才有第二扇窗要按名字区分——效率模式下永远只有一扇，用 <see cref="SingleFeatureWindow"/>。
+        /// </summary>
+        internal Window? FeatureWindow(string title)
+        {
+            foreach (AutomationElement child in _automation.GetDesktop().FindAllChildren())
+            {
+                if (child.Properties.ProcessId.ValueOrDefault != _process.Id) continue;
+                if (child.Name != title) continue;
+                return child.AsWindow();
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// 挪启动器。真实拖动走 WindowChrome 的拖动循环，UI 测试里模拟不出来，
         /// 这里直接改窗口位置——<c>LocationChanged</c> 一样会触发，跟随逻辑照跑。
         /// </summary>
