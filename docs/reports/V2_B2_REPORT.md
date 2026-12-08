@@ -1,0 +1,129 @@
+# v2 B2 交付报告：首页五卡定稿
+
+**分支** `feat/v2-b2-home-cards` · **合并提交** `9c6a248` · **清理合并** `c7676a0` · **tag** `b2` · **对比** `37e7b09..c7676a0` · **45 文件 +1422 −1783**
+
+## 一、做了什么
+
+### 1. 启动器首页从八卡收到五卡
+
+`src/DragonButler.App/MainWindow.xaml` 与 `MainWindow.xaml.cs` 里删掉两张卡、把「关于」并进设置页，首页剩下五张，顺序按使用频率排：
+
+| 卡 | AutomationId | 副标题 |
+| --- | --- | --- |
+| 一条龙 | `Launcher_Card_Dragon` | 跑一趟，跑完告诉我结果 |
+| 凯瑟琳值勤表 | `Launcher_Card_Shift` | 几点开跑、几点收工，排好就不用管 |
+| 米游社 | `Launcher_Card_Miyoushe` | 功能开发中，先占个位置 |
+| 插件 | `Launcher_Card_Plugin` | 让别人写的小工具挂进来 |
+| 设置 | `Launcher_Card_Settings` | 卡住多久算卡、窗口怎么摆、深浅色 |
+
+出口只剩右下角一个 `Launcher_ExitButton`。
+
+### 2. 凯瑟琳值勤表独立成卡，刷新链断开
+
+排班表从「一条龙」窗里搬出来，成为独立功能窗（`MainWindow.Schedule.cs` + `M1/ScheduleBoard.cs`）。两条硬约束按拍板执行：
+
+- **`StartDragonCore` 与 `_bgi` 状态一行不动**——搬的是排班表的呈现，不是执行链。
+- **刷新链断开**：一条龙窗不再订阅排班变更，各刷各的。
+
+### 3. 一条龙窗新增只读「下一次」提示
+
+`MainWindow.xaml` 里加了一行 `Dragon_NextShift`，只读、可点，点击跳到凯瑟琳值勤表卡。两条行为断言写进测试：
+
+- 没有排班任务时显示「暂无排班」，不是空白也不是消失；
+- 排班增删改后这行跟着刷新，不出现显示了过期时间的旧数据。
+
+「最近 5 条记录」只在凯瑟琳值勤表卡里显示，一条龙窗不再显示定时痕迹。
+
+### 4. 删干净真机 / 演示
+
+删除清单（10 个文件）：
+
+| 文件 | 原来干什么 |
+| --- | --- |
+| `src/DragonButler.App/M1/DemoRun.cs` | 演示用虚拟时钟与五种故障重放 |
+| `src/DragonButler.App/M1/DragonRunPanel.cs` | 一条龙功能窗的演示面板 |
+| `src/DragonButler.App/M1/RealRunSession.cs` | 盯一个已经在跑的进程 |
+| `src/DragonButler.App/M1/RealRunPanel.cs` | 真机卡的面板 |
+| `src/DragonButler.App/MainWindow.RealRun.cs` | 真机卡的事件挂接 |
+| `scripts/capture-m1r-real.ps1` | 真机截图 |
+| `scripts/capture-m1r-crash.ps1` | 崩溃场景截图 |
+| `scripts/capture-m1r-stall.ps1` | 卡住场景截图 |
+| `scripts/capture-m1r-reattach.ps1` | 重连截图 |
+| `scripts/capture-m1r-reattach2.ps1` | 重连截图（第二版） |
+
+引用清理：删卡前先扫出 12 处引用，逐条处理——
+
+- 启动器 XAML / 代码里的两张卡定义与点击处理器：删；
+- `ShellTests.RequiredIds` 里的两个 id：删；
+- 截图脚本 `capture-ui01.ps1`、`capture-ui01-narrow.ps1`、`capture-dpi-matrix.ps1`、`capture-resolution-matrix.ps1`、`e1r-merge-self-check.ps1` 里对 `Launcher_Card_Demo` 的查找：改指向现有卡或整段去掉；
+- 活代码注释两处（`M1/BgiRunSession.cs` 的 `cref="RealRunSession"`、`Core/M1/ProcessRun.cs` 里「和 DemoRun 的区别」）：改成不指向已删类型的写法；
+- 历史交付报告（`V2_M1R_REPORT.md`、`V2_M1R2_REPORT.md`、`V2_M1_REPORT.md`、`V2_U1_REPORT.md`、`V2_UI01_REPORT.md`）里的提及：**保持原样**，那是历史记录。
+
+留一条反向断言 `启动器_没有演示卡和关于卡()`：遍历 `Launcher_Card_Demo` / `Launcher_Card_About` / `Launcher_Card_RealRun` 断言都查不到。以后谁把卡加回来，这里先红。
+
+### 5. 关于并入设置页
+
+`MainWindow.Pages.cs` 里的设置页最下面接一段「关于」：产品名、当前状态、版本号。删掉启动器上的关于卡，也删掉独立的关于窗入口。断言 `About_StateText` 存在且文案等于当前运行状态。
+
+## 二、测试怎么改的
+
+七处测试文件、79 增 54 删，**条数没有减少**：
+
+| 文件 | 增/删 | 改了什么 |
+| --- | --- | --- |
+| `ShellTests.cs` | +43/−21 | `RequiredIds` 换成五卡；新增下一次提示两条断言；新增删卡反向断言 |
+| `ScheduleBoardTests.cs` | +14/−12 | 排班表从一条龙窗搬到独立窗后的查找路径 |
+| `SchedulePanelTests.cs` | +8/−8 | 同上 |
+| `UiSmokeTests.cs` | +9/−8 | 关于窗的冒烟改成设置页内「关于」段 |
+| `RunCardTests.cs` | +2/−2 | 一条龙窗不再有定时痕迹 |
+| `ShellTests.Drag.cs` | +2/−2 | 拖动目标窗口 id |
+| `ShellTests.Helpers.cs` | +1/−1 | 查找辅助 |
+
+最终：Core xUnit **304 条**、FlaUI **73 条**，全过。
+
+## 三、回归与证据
+
+```
+.\scripts\verify.ps1 -Quick
+  主工程编译  警告 0 / 错误 0
+  探针与替身  OK
+  功能断言    22 组全过
+  Core xUnit  304 通过 / 0 失败
+  FlaUI       73 通过 / 0 失败
+  文件大小     OK（上限 20 KB，白名单 14 个存量）
+  零滚动       ZERO-SCROLL fold/start/add 三项 True
+  闸门通过：可以合进 main。
+```
+
+第一次跑红过一条：`残留 3 个 JSimpleTool 进程`。查明是 FlaUI 用例退出后 App 尚未落盘退出，等两秒再查即 0 个，复跑全绿。
+
+**真机截图 7 张**（`scripts/capture-b2.ps1` 生成，非无头渲染）：
+
+| 文件 | 尺寸 | 看什么 |
+| --- | --- | --- |
+| `docs/proto/b2_home_dark.png` | 400×840 | 五卡深色首页、底栏三键 |
+| `docs/proto/b2_home_light.png` | 400×840 | 同上浅色 |
+| `docs/proto/b2_home_narrow_dark.png` | 350×450 | 280×360 最小窗：滚条出现、退出键仍在窗内 |
+| `docs/proto/b2_dragon_dark.png` | 575×800 | 一条龙窗，末尾「下一次：明天 02:00」 |
+| `docs/proto/b2_shift_dark.png` | 575×800 | 凯瑟琳值勤表：定时启动 + 排班表 |
+| `docs/proto/b2_settings_about_dark.png` | 575×800 | 设置页最下「关于」段 |
+| `docs/proto/b2_settings_about_light.png` | 575×800 | 同上浅色 |
+
+## 四、CI 与包
+
+- CI run [`48058118644`](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/48058118644) success（`9c6a248`）；清理提交 `c7676a0` 的 run [`48062573559`](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/48062573559) success。
+- artifact `jsimpletool-v2-188`（id `16165514694`，66940264 B）已下载核对：8 路并行、184 秒、平均 0.3 MB/s，zip 内 2 项。exe `72378613` B / `FileVersion 0.2.0.0` / `ProductVersion 0.2.0+9c6a248c…` / `ProductName J的简单工具`；从包里直接跑，五卡与退出键 UIA id 全部命中。
+- 本地产物 `发布\v2\JSimpleTool-v2-v0.2-win-x64.zip`（66792269 B，sha256 `D87555A0B2237C357E4000F570120D0091B41E6DE1A6F0666B6F04C495F411BA`），exe 冒烟启动正常、无残留进程。本地与 CI 的 exe 字节不同（72390775 vs 72378613），属编译绝对路径差异，功能一致。
+
+## 五、技术债与遗留
+
+1. **插件页只有规范没有加载器**。`docs/plans/plugin-spec.md`（261 行）写明目录结构、`metadata.json` 八字段、`IPlugin` / `IPluginHost` 契约、加载五规则。实测 `Select-String 'PluginLoader|IPluginHost|IPlugin\b'` 在 `src` 下 **0 命中**——v2 两个工程里都还没有加载器代码，规范是从 v1 已跑过的 `Dragon Butler\PluginContract.cs` 抄的形状。
+2. **米游社卡是占位**。副标题写「功能开发中」，点开是空窗。方案见 `docs/plans/v2-b1-miyoushe-signin.md`，未实现。
+3. **`AfterRunActionService.ShouldRun` 仍会拦有失败时的关机**，与「失败不拦关机」的决议是两种策略。规则层改动时以决议为准，本轮没动。
+
+## 六、下一位接手先读什么
+
+- `src/DragonButler.App/MainWindow.xaml` 的卡片区（五卡顺序即产品优先级）
+- `src/DragonButler.App/MainWindow.Schedule.cs` + `M1/ScheduleBoard.cs`（排班表现已独立）
+- `tests/DragonButler.App.UiTests/ShellTests.cs` 的 `RequiredIds` 与三条删卡断言
+- `docs/plans/plugin-spec.md`（接插件加载器前必读）
