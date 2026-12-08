@@ -180,7 +180,10 @@ public partial class MainWindow
             ToolTip = "点一下打开凯瑟琳值勤表，在那儿排班。",
         };
         System.Windows.Automation.AutomationProperties.SetAutomationId(line, "Dragon_NextShift");
-        System.Windows.Automation.AutomationProperties.SetName(line, "下一次排班");
+
+        // 这里故意不设 AutomationProperties.Name：设了就把按钮的可读名钉死成一句话，
+        // 屏幕阅读器和 UIA 都读不到上面那行「下一次：…」，自动测试也没法验内容。
+        // Button 的 Name 默认取 Content，正好是用户看到的那句话。
         line.Click += (_, _) => CardShift_Click(this, new RoutedEventArgs());
 
         var refresh = new Action(() =>
