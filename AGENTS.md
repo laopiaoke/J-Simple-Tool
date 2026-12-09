@@ -112,6 +112,7 @@ v2 新工程不引用这些句子：关于页在 v2 / UI01b 里已改成「功�
 - **测试用例只增不减**，删测试 = 产品拍板。
 - 每场景证据三件套：测试日志 + 运行截图 + 进程退出码。
 - **CI 覆盖范围 = 构建 / Core 单测 / 闸门。** UIA 测试仅在本地桌面会话执行，不在 CI 中运行；UI 行为的证据 = 本地 UIA 报告 + 真实运行态截图，二者缺一不可，**CI 绿不构成 UI 行为已验证的证明**。
+- **「已写 / 已加 / 已登记」必须先报命中数**：报告里凡写「已写入测试」「已加断言」「已登记」「已引用」这类完成态说法，动笔前先跑一次搜索或检查，把命中数（文件数、条数、行号）原样写进那句话里，例如「`NextShiftLineTests.cs` 1 个文件 3 条 `[Fact]`」「`Dragon_NextShift` 全库 3 处命中」。**拿不出命中数就不许写「已」字**，只能写「计划加」「还没加」。B2 报告就栽在这条上：写着「下一次那行的两条行为断言写进测试」，`tests/` 下搜 `Dragon_NextShift` 当时 0 命中——把计划照抄成了已完成。
 
 ## 关怀三层（报错文案标准，每个报错必过三关）
 
@@ -238,6 +239,9 @@ git push origin main
 - 读 `.gitignore` 这类带中文的文件，`Get-Content` 在 pwsh 控制台显示乱码是**控制台按 GBK 显示**，文件本身通常是 UTF-8，别急着转码。
 - 控制台中文乱码不等于文件坏了：先用 `[System.IO.File]::ReadAllText` 确认一次。
 - **判断「没人引用」必须全库扫 `.md` / `.txt` / `.cs`，包括 `docs/reports/` 下各版本交付报告里的「产出物表」**。v1.45.2 清图时只扫了现行文档，漏掉 8 张有登记的产出物（差点删掉）。删东西之前先打包备份到仓库外——这次能补回全靠它。
+- **`--no-verify` 在本项目禁用**。它跳过的是整个 pre-push 钩子，Git LFS 的上传也一起跳过——`*.png` 走 LFS，只要这一轮重拍过截图，远端就会回 `remote: error: GH008: Your push referenced at least 1 unknown Git LFS object: <sha>` 直接拒收（B2 收尾轮实测）。要么正常 `git push` 让它跑闸门，要么纯文档时用 `DRAGON_SKIP_VERIFY=1`（那个只跳闸门、不跳 LFS）。
+- **「莫名编译红」先查残留进程，别反复重跑碰运气**。`scripts/capture-b2.ps1` / `capture-v03-miyoushe.ps1` 这类截图脚本如果中途没退干净，留下的 `JSimpleTool` 进程会锁住 `bin\Release\...\DragonButler.Core.dll`，`dotnet build` 报 `MSB3021: ... being used by another process`，而单独 build 探针却是 0 错误——看起来像闸门坏了。先 `Get-Process JSimpleTool | Stop-Process -Force` 再跑。
+- **`github.com` 在 hosts 里被钉了 IP**（现为 `20.205.243.166`），这是这台机器连不上 GitHub 时的权宜之计。push 卡在 `Connection was reset` / `Could not connect ... after 21079 ms` 时，**先看 hosts 里那一行还通不通**（`curl.exe -sS -o NUL --max-time 8 --resolve github.com:443:<ip> https://github.com`），不要先怀疑网络。换 IP 前先逐个探一遍，别顺手写一个没验过的进去。
 
 ## 两条硬规矩
 
