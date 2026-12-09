@@ -75,8 +75,10 @@ if ($DryRun) {
 if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'GH_TOKEN 没设：建 Release 与上传都需要它' }
 
 # ---- 2. 建 Release ----
-$notes = Join-Path $env:RUNNER_TEMP ("notes-$Tag.md")
-if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { $notes = Join-Path $env:TEMP ("notes-$Tag.md") }
+# RUNNER_TEMP 只在 Actions 里有；本地跑要用 TEMP。先判空再拼，StrictMode 下 Join-Path 拿到 null 会直接抛
+$tempRoot = $env:RUNNER_TEMP
+if ([string]::IsNullOrWhiteSpace($tempRoot)) { $tempRoot = $env:TEMP }
+$notes = Join-Path $tempRoot ("notes-$Tag.md")
 
 # 发布说明来自 RELEASE_NOTES.md 的同名小节，不另写一份
 & (Join-Path $PSScriptRoot 'release-notes.ps1') -Version $Tag -Out $notes
