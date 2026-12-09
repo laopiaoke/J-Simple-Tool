@@ -184,36 +184,14 @@ jobs:
           if ($bad.Count -gt 0) { throw ("探针失败：" + ($bad -join '、')) }
 
       # tag 与 csproj 版本必须对得上，否则包名、Release 名、程序内版本号会三方打架。
-      # 仓库里住着两个产品（v1 = Dragon Butler，1.x；v2 = J的简单工具，0.x），
-      # 所以这里两个 csproj 都读一遍：对得上哪个就走哪个，都对不上才算红。
+      # 判定逻辑在 scripts/product-for-tag.ps1：两个产品的 csproj 都读一遍，对上哪个走哪个。
       # v0.3 打 tag 时才发现这条只读了 v1 的 csproj，v2 的 tag 必然报「版本对不上」。
       - name: 版本号与 tag 一致
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          # 预发布写法形如 v1.5.2-rc1：比版本号时只比 - 之前的部分
-          $base = $tag
-          if ($base -match '^(.+?)-') { $base = $matches[1] }
-          $candidates = [ordered]@{
-              'v1' = 'Dragon Butler\Dragon Butler.csproj'
-              'v2' = 'src\DragonButler.App\DragonButler.App.csproj'
-          }
-          $hits = @()
-          foreach ($key in $candidates.Keys) {
-              $proj = $candidates[$key]
-              $node = ([xml](Get-Content $proj -Raw -Encoding UTF8)).SelectSingleNode('//*[local-name()="Version"]')
-              if ($null -eq $node) { throw "$proj 里没有 <Version>" }
-              $ver = $node.InnerText.Trim()
-              $parts = $ver.Split('.')
-              if ($parts.Count -ge 3 -and $parts[-1] -eq '0') { $parts = $parts[0..($parts.Count - 2)] }
-              $expect = 'v' + ($parts -join '.')
-              Write-Host "$key · $proj · $ver → $expect"
-              if ($expect -eq $base) { $hits += "$key ($ver)" }
-          }
-          if ($hits.Count -eq 0) { throw "版本对不上：tag 是 $tag（基准 $base），v1 与 v2 的 csproj 都不是这个版本" }
-          if ($hits.Count -gt 1) { throw "tag $tag 同时对上两个产品：$($hits -join '、')，无法判断该发哪个" }
-          Write-Host "OK · tag $tag 对应 $($hits[0])"
+          $product = ./scripts/product-for-tag.ps1 -Tag $env:GITHUB_REF_NAME
+          Write-Host "OK · tag $env:GITHUB_REF_NAME 对应 $product"
 
   # v2 / T0：每次改动合进 main 就要有一个「点一下就能下载、下载完就能双击」的包。
   # 这是产物，不是发布：不打 tag、不建 Release，只在这次 run 的 Artifacts 里挂着。
@@ -316,29 +294,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # tag 走判定；main 上不判定产品（GITHUB_REF_NAME 是 "main"，不是版本号），
+      # 这里只顺手验 v1 的打包链没坏——v2 的打包链由上面 v2-package job 每次 main 都验。
       - name: 判断这个 tag 属于哪个产品
         id: product
         shell: pwsh
         run: |
-          # 与 verify 里那条同一套判定：v1 与 v2 的 csproj 各读一遍，对上哪个走哪个。
-          $tag = $env:GITHUB_REF_NAME
-          $base = $tag
-          if ($base -match '^(.+?)-') { $base = $matches[1] }
-          $candidates = [ordered]@{
-              'v1' = 'Dragon Butler\Dragon Butler.csproj'
-              'v2' = 'src\DragonButler.App\DragonButler.App.csproj'
+          if ('${{ startsWith(github.ref, 'refs/tags/v') }}' -ne 'true') {
+              Write-Host '不是 tag，跳过产品判定'
+              "product=v1" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "is_tag=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              exit 0
           }
-          $hit = ''
-          foreach ($key in $candidates.Keys) {
-              $node = ([xml](Get-Content $candidates[$key] -Raw -Encoding UTF8)).SelectSingleNode('//*[local-name()="Version"]')
-              $ver = $node.InnerText.Trim()
-              $parts = $ver.Split('.')
-              if ($parts.Count -ge 3 -and $parts[-1] -eq '0') { $parts = $parts[0..($parts.Count - 2)] }
-              if (('v' + ($parts -join '.')) -eq $base) { $hit = $key }
-          }
-          if ([string]::IsNullOrEmpty($hit)) { throw "没认出 $tag 属于哪个产品" }
-          Write-Host "这个 tag 是 $hit"
-          "product=$hit" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $product = ./scripts/product-for-tag.ps1 -Tag $env:GITHUB_REF_NAME
+          Write-Host "这个 tag 是 $product"
+          "product=$product" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_tag=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: 打包（v1 两个变体）
         if: steps.product.outputs.product == 'v1'
@@ -355,94 +326,29 @@ jobs:
           Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue
           ./scripts/package-v2.ps1
 
-      - name: 校验产物并记 SHA256（v1）
-        if: steps.product.outputs.product == 'v1'
+      # 校验产物、记 SHA256、建 Release、传资产，全在 scripts/release-tag.ps1 里。
+      # main 上只验 v1 打包链（干跑），不建 Release；tag 上才是真发。
+      - name: 校验产物并按 tag 发版
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @(Get-ChildItem "发布\*.zip")
-          if ($files.Count -ne 2) { throw "应产出 2 个 zip，实际 $($files.Count)" }
-          foreach ($f in $files) {
-              $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
-              $mb = '{0:N2}' -f ($f.Length / 1MB)
-              Write-Host "$($f.Name)  $mb MB  sha256=$hash"
-              "$hash  $($f.Name)" | Out-File -FilePath "发布\SHA256SUMS.txt" -Append -Encoding ascii
+          $product = '${{ steps.product.outputs.product }}'
+          if ('${{ steps.product.outputs.is_tag }}' -eq 'true') {
+              ./scripts/release-tag.ps1 -Tag $env:GITHUB_REF_NAME -Product $product
+          }
+          else {
+              ./scripts/release-tag.ps1 -Tag $env:GITHUB_REF_NAME -Product $product -DryRun
           }
 
-      # 「打包不完整导致用户打不开」必须在 CI 里挡住，不能等下载完双击没反应才反过来说
-      - name: 校验产物并记 SHA256（v2）
-        if: steps.product.outputs.product == 'v2'
-        shell: pwsh
-        run: |
-          $dirs = @(Get-ChildItem "发布\v2" -Directory)
-          if ($dirs.Count -ne 1) { throw "应产出一个目录，实际 $($dirs.Count)" }
-          $exe = Join-Path $dirs[0].FullName 'JSimpleTool.exe'
-          if (-not (Test-Path $exe)) { throw "包里没有 JSimpleTool.exe：$($dirs[0].FullName)" }
-          if (-not (Test-Path (Join-Path $dirs[0].FullName '怎么用.txt'))) { throw "包里没有 怎么用.txt" }
-          $zips = @(Get-ChildItem "发布\v2\*.zip")
-          if ($zips.Count -ne 1) { throw "应产出一个 zip，实际 $($zips.Count)" }
-          foreach ($f in $zips) {
-              $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
-              $mb = '{0:N2}' -f ($f.Length / 1MB)
-              Write-Host "$($f.Name)  $mb MB  sha256=$hash"
-              "$hash  $($f.Name)" | Out-File -FilePath "发布\v2\SHA256SUMS.txt" -Append -Encoding ascii
-          }
-
-      - name: 保存产物（7 天 · v1）
-        if: steps.product.outputs.product == 'v1'
+      - name: 保存产物（7 天）
         uses: actions/upload-artifact@v7
         with:
           name: release-${{ github.ref_name }}
           path: |
             发布/*.zip
             发布/SHA256SUMS.txt
-          retention-days: 7
-          if-no-files-found: error
-
-      - name: 保存产物（7 天 · v2）
-        if: steps.product.outputs.product == 'v2'
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-${{ github.ref_name }}
-          path: |
             发布/v2/*.zip
             发布/v2/SHA256SUMS.txt
           retention-days: 7
           if-no-files-found: error
-
-      - name: 发布到 GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = $env:GITHUB_REF_NAME
-          $notes = Join-Path $env:RUNNER_TEMP "notes-$tag.md"
-
-          # 发布说明来自 RELEASE_NOTES.md 的同名小节，不另写一份
-          ./scripts/release-notes.ps1 -Version $tag -Out $notes
-          $title = (./scripts/release-notes.ps1 -Version $tag -TitleOnly).Trim()
-
-          # 资产清单按产品走：v1 是 portable + runtime-dependent 两个 zip，
-          # v2 只有一个自包含 zip。原来只认 v1 的两个名字，v2 的 tag 会拿到空路径。
-          $product = '${{ steps.product.outputs.product }}'
-          if ($product -eq 'v1') {
-              $zips = @(Get-ChildItem "发布\*.zip")
-              $portable = ($zips | Where-Object { $_.Name -like '*portable*' }).FullName
-              $dep      = ($zips | Where-Object { $_.Name -like '*runtime-dependent*' }).FullName
-              $assets = @("$portable#免安装便携版（自带运行时，推荐）", "$dep#需 .NET 8 运行时")
-          }
-          else {
-              $zip = (Get-ChildItem "发布\v2\*.zip" | Select-Object -First 1).FullName
-              if (-not $zip) { throw "发布\v2 下没有 zip" }
-              $assets = @("$zip#自包含单文件（不用装 .NET，解开双击 JSimpleTool.exe）")
-          }
-          $ghArgs = @('release', 'create', $tag, '--title', $title, '--notes-file', $notes)
-          if ($tag -like '*-*') { $ghArgs += '--prerelease' } else { $ghArgs += '--latest' }
-
-          # 变量特意不叫 $args：那是 PowerShell 的自动变量，在脚本作用域里赋值可能被静默忽略
-          gh @ghArgs
-          if ($LASTEXITCODE -ne 0) { Write-Host "Release 可能已存在，改为覆盖资产" }
-
-          gh release upload $tag @assets --clobber
-          if ($LASTEXITCODE -ne 0) { throw "上传 Release 资产失败" }
-          Write-Host "已发布：https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
