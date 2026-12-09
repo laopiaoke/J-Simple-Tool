@@ -103,6 +103,11 @@ internal static class PluginPanel
         var list = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         host.Children.Add(list);
 
+        // ===== 在线获取 =====
+        // 排在已装列表后面：先看「我装了什么」，再看「还能装什么」。
+        // 装成功之后由它回调 Repaint，让上面那块立刻长出新行。
+        host.Children.Add(PluginMarket.Build(installer, () => Repaint()));
+
         // ===== 限制说明 =====
         host.Children.Add(new TextBlock
         {
