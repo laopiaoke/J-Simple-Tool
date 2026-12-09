@@ -37,3 +37,6 @@ TestResults/
 
 # ThoughtDAG 鏈湴缂撳瓨
 .thoughtdag/
+
+# 插件打包产物（签名私钥不在仓库里，包也不进库）
+out/

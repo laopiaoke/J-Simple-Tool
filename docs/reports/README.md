@@ -36,5 +36,8 @@
 | [`V2_U0_REPORT.md`](V2_U0_REPORT.md) | v2 U0 界面风格四选一样稿 |
 | [`V2_U1_REPORT.md`](V2_U1_REPORT.md) | v2 U1 深色默认 + 浅色可选，主题即时切换 |
 | [`V2_B2_REPORT.md`](V2_B2_REPORT.md) | v2 B2 首页五卡定稿，删真机/演示，关于并入设置页 |
+| [`V2_B1_REPORT.md`](V2_B1_REPORT.md) | v2 B1 米游社扫码登录与每日签到 |
+
+缺项说明：v2 的 **T0（程序送到能打开的地方）、R1（状态看得懂 / 随时能停 / 卡住能发现）、R2（定时启动）** 三轮**无独立报告**，证据见会话答复（`session-b15e957b-550a-4388-ad41-9f6c19748dae` 第 27–29 轮）。此处不补写报告——事后补写会伪造时间线。
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。

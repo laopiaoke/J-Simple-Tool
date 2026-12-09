@@ -11,4 +11,9 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 契约包：插件与主程序共用的那套接口。Core 引它是因为加载器要判 IPluginBase。 -->
+    <ProjectReference Include="..\DragonButler.PluginContract\DragonButler.PluginContract.csproj" />
+  </ItemGroup>
+
 </Project>

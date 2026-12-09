@@ -25,6 +25,9 @@ public partial class MainWindow : Window
     private readonly ShellSettingsStore _store;
     private WindowManager? _manager;
 
+    /// <summary>米游社「每天自己签一次」的执行者。整窗只建一次，见 <see cref="EnsureMiyoushe"/>。</summary>
+    private Miyoushe.MiyousheRunner? _miyoushe;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -38,6 +41,10 @@ public partial class MainWindow : Window
         ModeClassic.IsChecked = settings.Mode == LauncherMode.Classic;
 
         _manager = new WindowManager(this, _store, settings);
+
+        // 米游社的自动签到要在启动时就转起来：用户设了「每天自己签」，
+        // 结果要点开那一屏才开始算，等于没设。
+        EnsureMiyoushe().Start();
 
         FitToWorkArea();
 
@@ -109,77 +116,100 @@ public partial class MainWindow : Window
             "改完立刻生效，都存在你自己的设置文件里。");
 
     /// <summary>
-    /// 米游社：占位卡，只开一扇窗把话说清楚。
+    /// 米游社：扫码登录 + 每日签到（v2 / B1）。
     ///
     /// <para>
-    /// 这张卡背后没有任何功能代码——用户说不着急做，将来照现成的实现走。
-    /// 但「点了没反应」是不许出现的，所以窗口照开，里面写清「还在准备中」，
-    /// 而不是做成一个点下去什么都不发生的按钮。
+    /// 这一屏的实现放在 <see cref="Miyoushe.MiyoushePanel"/>，接口层在
+    /// <c>DragonButler.Core.Miyoushe</c>，都不依赖启动器本身——将来整块搬去插件宿主
+    /// 不用重写。这里只负责把设置文件的出入口递进去。
     /// </para>
     /// </summary>
     private void CardMiyoushe_Click(object sender, RoutedEventArgs e)
-        => _manager!.Open(
-            "miyoushe",
-            "米游社",
-            NoticeBody(
-                "这个功能还在准备中",
-                "签到、看体力这些事还没接进来。现在点开这一屏只是告诉你位置留好了，"
-                + "不会连你的账号，也不用在这儿登录。",
-                "Miyoushe_StateText"),
-            "占位卡：这一轮只做了外观和这句提示，功能代码一行没写。");
+    {
+        // 刷新回调先声明成空：Open 之后才拿得到功能窗对象，状态行要等那之后才能挂上。
+        Action refresh = () => { };
+        UIElement body = Miyoushe.MiyoushePanel.Build(_store, EnsureMiyoushe(), out refresh);
+        FeatureWindow window = _manager!.Open("miyoushe", "米游社", body, "登录一次，之后每天自己签。");
+
+        // 自动签到签完要能刷到这一屏上。挂在这里而不是建窗口时：窗口关掉之后
+        // 这个回调仍然指向已经拆掉的控件，刷了也是白刷——所以窗口一关就摘掉。
+        _miyousheRefresh = refresh;
+        window.Closed += (_, _) => _miyousheRefresh = null;
+
+        // 设置文件是「谁先读谁说了算」的单一真相：别的窗口改了米游社状态（比如一条龙跑完
+        // 顺手签了一次），这里再进来时得按最新的重画，不能拿第一次建出来的旧标签。
+        window.SetStatus("登录一次，之后每天自己签。");
+        refresh();
+    }
+
+    /// <summary>
+    /// 拿到（必要时建出）米游社的执行者。
+    ///
+    /// <para>
+    /// 只在启动时建一次：界面与定时器共用同一个对象，否则「现在签一次」和自动签到
+    /// 会各自持有一份「正在跑」的闸，两边的请求撞在一起倒是小事，
+    /// 两次结果互相覆盖才是用户看得见的错。
+    /// </para>
+    /// </summary>
+    private Miyoushe.MiyousheRunner EnsureMiyoushe()
+    {
+        if (_miyoushe != null) return _miyoushe;
+
+        _miyoushe = new Miyoushe.MiyousheRunner(
+            _store, new Core.Miyoushe.FileCredentialStore(), PickMiyousheBackend());
+        _miyoushe.Changed += () => _miyousheRefresh?.Invoke();
+        return _miyoushe;
+    }
+
+    /// <summary>
+    /// 选一条路去签：装了米游社插件就用插件，没装就退回迁移期的直连代码。
+    ///
+    /// <para>
+    /// <b>为什么退回而不是罢工</b>：插件包现在还没发（发布私钥不在仓库里），
+    /// 而卡片上「每天替你签一遍」的承诺已经对用户说出口了。退回一条能用的路，
+    /// 界面上把「现在是谁在签」写清楚（<see cref="Miyoushe.MiyousheRunner.Source"/>），
+    /// 用户不会误以为插件在跑。
+    /// </para>
+    ///
+    /// <para>
+    /// 装了插件但装坏了（三层闸门没过、有两个互相打架）时，<b>不退回</b>：
+    /// 用插件的人要知道插件坏了，悄悄退回直连会让坏插件永远没人发现。
+    /// 那种情况直接把原因交给 <c>PluginBrokenBackend</c>，界面上明写。
+    /// </para>
+    /// </summary>
+    private static Miyoushe.IMiyousheBackend PickMiyousheBackend()
+    {
+        var installer = new Core.Plugins.PluginInstaller(Core.Plugins.PluginInstaller.DefaultRoot);
+        var broker = new Core.Plugins.HostCredentialBroker();
+
+        Miyoushe.PluginMiyousheBackend? plugin =
+            Miyoushe.PluginMiyousheBackend.TryCreate(installer, broker, out _);
+        if (plugin != null) return plugin;
+
+        return new Miyoushe.DirectMiyousheBackend();
+    }
+
+    /// <summary>米游社那一屏的重画回调。窗口关掉后是 null。</summary>
+    private Action? _miyousheRefresh;
 
     /// <summary>
     /// 插件：v2 还没有插件运行环境，所以这一屏只回答「规范在哪、现在能不能装」。
     ///
     /// <para>
-    /// 写清楚「现在还不能装」比画一个假的插件列表诚实：用户照着做而做不成，
-    /// 会以为是自己弄坏了。规范文档的位置写在这里，是因为想写插件的人
-    /// 第一步要的就是那一份。
+    /// 这一屏现在真的会扫插件目录、真的会装包。装的过程过三层闸门，
+    /// 卡在哪一道就把那一道的名字和原因显示出来，不包装成「安装失败，请重试」——
+    /// 后者会让用户反复重试一个永远不会过的包。
     /// </para>
     /// </summary>
     private void CardPlugin_Click(object sender, RoutedEventArgs e)
-        => _manager!.Open(
-            "plugin",
-            "插件",
-            NoticeBody(
-                "v2 还没有插件运行环境",
-                "规范和目录结构已经写好了，加载器还没接上——所以现在放进去的插件不会被运行。"
-                + "\n想看怎么写：仓库里的 docs/plans/plugin-spec.md。"
-                + "\n想装现成的：等下一版。",
-                "Plugin_StateText"),
-            "只写规范，没写加载器。这一屏不会去扫插件目录，也不会运行任何东西。");
-
-    /// <summary>
-    /// 一屏「只有一句话和一段说明」的正文，给占位卡用。
-    /// 标题一句人话、正文一段解释，两段都不带按钮——点了没反应的东西不该出现在这里。
-    /// </summary>
-    private static UIElement NoticeBody(string headline, string detail, string automationId)
     {
-        var panel = new StackPanel();
+        UIElement body = Plugins.PluginPanel.Build(out Action refresh);
+        FeatureWindow window = _manager!.Open("plugin", "插件", body, "装插件要过三道校验，不过就不装。");
+        window.SetStatus("装插件要过三道校验，不过就不装。");
 
-        panel.Children.Add(new TextBlock
-        {
-            Text = headline,
-            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
-            FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap,
-        });
-
-        var body = new TextBlock
-        {
-            Text = detail,
-            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
-            FontSize = 12,
-            LineHeight = 20,
-            Margin = new Thickness(0, 10, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = DragonButler.App.Theme.ThemePalette.TextSecondary,
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(body, automationId);
-        panel.Children.Add(body);
-
-        return panel;
+        // 装完不自动重画已经来不及了：Repaint 在面板里自己调过。这里只保证
+        // 窗口重新打开时拿的是磁盘上的新状态，而不是上一次建的旧标签。
+        refresh();
     }
 
     private void ModeEfficiency_Checked(object sender, RoutedEventArgs e)

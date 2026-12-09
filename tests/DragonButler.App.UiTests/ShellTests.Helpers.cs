@@ -37,7 +37,8 @@ public sealed partial class ShellTests
         internal string SettingsPath { get; }
         internal Window Launcher { get; }
 
-        internal static Shell Launch(LauncherMode mode = LauncherMode.Efficiency, int attempt = 1)
+        internal static Shell Launch(
+            LauncherMode mode = LauncherMode.Efficiency, int attempt = 1, (string Name, string Value)[]? env = null)
         {
             string settingsPath = Path.Combine(
                 Path.GetTempPath(),
@@ -60,6 +61,13 @@ public sealed partial class ShellTests
 
             // 测试不碰真实注册表：否则跑完一轮，这台机器下次开机就会自己弹出管家。
             psi.Environment["DRAGONBUTLER_AUTOSTART_OFF"] = "1";
+
+            // 有些屏会顺手读用户真实目录里的东西（米游社凭证、日志）。传了覆盖就照覆盖写，
+            // 免得测试看到开发机上那份真状态，断定「本来该是空的」却是有值。
+            if (env is not null)
+            {
+                foreach ((string name, string value) in env) psi.Environment[name] = value;
+            }
 
             var process = Process.Start(psi)!;
             var automation = new UIA3Automation();
@@ -88,7 +96,7 @@ public sealed partial class ShellTests
                 // 5 次而不是 3 次：这台机器同时开着 IDE 和浏览器时，UIA 建树会慢到
                 // 一次 25 秒都等不到。判据没变，只把重试次数放宽。
                 if (attempt >= 5) throw new InvalidOperationException("启动器连续 5 次没有把卡片交给 UIA");
-                return Launch(mode, attempt + 1);
+                return Launch(mode, attempt + 1, env);
             }
 
             Thread.Sleep(Settle);

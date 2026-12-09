@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 契约包：主程序与插件共用的唯一契约。
+         刻意停在 net8.0（不带 -windows），与 Core 同档——
+         插件是独立发布的二进制，不该为了一个 DTO 被迫带上 WPF。 -->
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AssemblyName>DragonButler.PluginContract</AssemblyName>
+    <RootNamespace>DragonButler.PluginContract</RootNamespace>
+    <!-- 契约版本独立于主程序版本。改契约才动它，改主程序不动。 -->
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+</Project>

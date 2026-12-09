@@ -1,0 +1,119 @@
+# v2 / B1 米游社：扫码登录与每日签到
+
+> 分支 `feat/v2-b1-miyoushe`。方案文档：[`docs/plans/v2-b1-miyoushe-signin.md`](../plans/v2-b1-miyoushe-signin.md)。
+> 结论先行：**签到能用，凭证不出本机，日志里没有凭证**；本轮另补了此前缺失的「每天自己签」入口。
+
+---
+
+## 一、这轮改了什么
+
+### 1. 米游社从占位卡变成真功能
+
+启动器上第五张卡原来是「功能开发中，先占个位置」，点开只有一句话。现在是真入口：
+
+| 位置 | 改动 |
+| --- | --- |
+| `src/DragonButler.App/MainWindow.xaml:132-136` | 卡片副标题：「功能开发中，先占个位置」→「扫码登录，每天自己签一次」 |
+| `src/DragonButler.App/MainWindow.xaml.cs:120` | `CardMiyoushe_Click` 打开真面板，并把执行者递进去 |
+| `src/DragonButler.App/MainWindow.Pages.cs:314` | 设置页「当前状态」那句如实改成「米游社能扫码登录并签到，但只做签到」 |
+
+### 2. 凭证：单独一个 DPAPI 文件，不进 `shell.json`
+
+`src/DragonButler.Core/Miyoushe/CredentialVault.cs`（207 行）
+
+- 位置 `%LocalAppData%\DragonButler\v2\miyoushe.secret`，格式 `MAGIC(8B) | VERSION(4B) | DPAPI blob`，MAGIC 是 `JSTSEAL1`。
+- 走 `crypt32.dll` 的 `CryptProtectData` / `CryptUnprotectData` P/Invoke，**不加 NuGet**（`System.Security.Cryptography.ProtectedData` 在 `net8.0` 下要额外引包，撞零依赖红线）。
+- MAGIC 或版本不对 → 当没有凭证返回 `null`，不抛、不猜兼容。
+- 边界写在界面上，没含糊成「加密保存，安全」：DPAPI user scope 挡的是**别的 Windows 账户**，同账户下的程序能解开。
+
+非敏感状态（开没开、上次几点签的、结果、昵称）走 `ShellSettings.Miyoushe`（`src/DragonButler.Core/ShellSettings.cs:193`），进明文 `shell.json`——这些本来就是用户界面上看得见的东西。
+
+### 3. 出口只认四个域名
+
+`src/DragonButler.Core/Miyoushe/MiyousheEndpoints.cs` 的 `Allowed` 只有四个域名；所有请求必须过 `MiyousheHttp.SendAsync`，发出去之前先问 `IsAllowed`，且 `AllowAutoRedirect = false`（302 到别处就是一次外带）。探针断言：白名单外的地址一律拦下（`MiyousheEndpointsTests` 3 条，其中「白名单只有四个域名」断言 `Allowed.Length == 4`）。
+
+### 4. 日志里不许出现凭证
+
+`src/DragonButler.Core/Miyoushe/Redact.cs`（83 行）+ `MiyousheJournal.cs`。写日志前统一过 `Redact.Line`，`cookie_token` / `stoken` / `ltuid` / `account_id` / `mid` 的值换成 `<已隐藏>`。
+
+**这是真跑一遍写盘通路验的，不是人工看一眼**：`MiyousheJournalTests.写进去的凭证字段在文件里查不到` 把一条带完整 cookie 头的记录写进临时文件，再读回来逐字搜 `LEAKCANARY0001` / `LEAKCANARY0002` / `987654321`，三个都不许出现；第二道闸再把解析出来的 JSON 字段过一遍 `Redact.ContainsSecret`。
+
+### 5. 扫码登录窗
+
+`src/DragonButler.App/Miyoushe/MiyousheLoginWindow.cs`（340 行）。窗口里有二维码（`QrBitmap` 把 `QrCode` 的矩阵画成位图）、一句人话「请用米游社 App 扫码登录，登录后本窗口自动关闭」、倒计时（`MiyousheQr.LifetimeSeconds = 180`）、取消按钮。超时自动关闭并说「登录超时，可重新发起」。
+
+**二维码没有打在控制台里**，也没有走浏览器捞 cookie 那条路（两条都不安全也不可靠）。
+
+### 6. ★ 本轮补的实质缺口：之前根本不会「每天自己签」
+
+面板上写着「用米游社 App 扫一次码，之后每天替你把这几个版块签一遍」。但全库只有 `MiyoushePanel.cs:252` 一处调 `MiyousheSignService.RunAsync`——**没有任何定时器、没有规则引擎入口、没有启动钩子**。那句话当时是假的：用户第二天打开电脑，什么都不发生。
+
+补的两块：
+
+| 新增 | 作用 |
+| --- | --- |
+| `src/DragonButler.Core/Miyoushe/MiyousheDaily.cs` | 判据 `ShouldSign(status, hasCredential, now)`：只判四件事——开关开着、有凭证、今天还没签过、不是正在签 |
+| `src/DragonButler.App/Miyoushe/MiyousheRunner.cs` | `DispatcherTimer` 每分钟 `Pulse()` 一次；启动时立刻补签一次；手动「现在签一次」与自动共用一个 `_busy` 闸 |
+
+三条设计取舍，理由写在代码里：
+
+1. **失败也算「今天试过了」**（`LastAt` 照样写）。失败就重试会变成对着米游社刷接口，那是风控入口。断网一晚上等于连发一千次。
+2. **手动与自动共用一个对象**。各建一个就会出现「自动正在跑、用户又点了一次」，两份结果互相覆盖。
+3. **判据抽成纯函数**。塞在定时器里就只能等一天才知道对不对；抽出来可以对着任意时刻问。
+
+面板上多了一行 `Miyoushe_NextLine`：「今天 09:12 签过了，明天再签」/「今天还没签，开着管家就会补」/ 没登录时**留空**（不能写「明天再签」，那会让用户以为不登录也会签）。
+
+---
+
+## 二、现在软件长什么样
+
+真机窗口截图，不是渲染图：
+
+| 图 | 内容 |
+| --- | --- |
+| [`b1_miyoushe_dark.png`](../proto/b1_miyoushe_dark.png) | 深色主题下的米游社面板：账号状态、三颗按钮、限制说明 |
+| [`b1_miyoushe_light.png`](../proto/b1_miyoushe_light.png) | 同一屏浅色主题 |
+| [`b1_login_qr_dark.png`](../proto/b1_login_qr_dark.png) | 扫码登录窗（二维码本身可扫，交付前需打码） |
+| [`b1_login_qr_masked.png`](../proto/b1_login_qr_masked.png) | 打码后的同一张，可直接放进公开文档 |
+
+DPI 四档对照：[`docs/proto/dpi-b1/b1-dpi-matrix.md`](../proto/dpi-b1/b1-dpi-matrix.md)。实测映射（本机 `BOE08B90_1E_07E3_EA`）：请求 100/125/150/175/200 → 实际 100/125/150/175/**175**。**本机最高只到 175%，200% 这一档给不了**，矩阵里如实标了这一句，没有拿 175 的图冒充 200。
+
+---
+
+## 三、我测过什么
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 主工程编译 | `dotnet build src\DragonButler.App -c Release` | 0 警告 0 错误 |
+| Core 单测 | `dotnet test tests\DragonButler.Core.Tests -c Release` | **362 通过 0 失败** |
+| 其中米游社 | `--filter "FullyQualifiedName~Miyoushe"` | **58 条**（`MiyousheDailyTests` 13、`MiyousheRedactTests` 6、`MiyousheCredentialVaultTests` 7、`MiyousheSignServiceTests` 8、`MiyousheStatusTests` 4、`MiyousheCredentialTests` 3、`MiyousheJournalTests` 3、`MiyousheQrSessionTests` 3、`MiyousheEndpointsTests` 3，Theory 展开后的条数） |
+| UIA | `dotnet test tests\DragonButler.App.UiTests -c Release` | **84 通过 0 失败**（4m49s），其中米游社 8 条 |
+| 全套闸门 | `.\scripts\verify.ps1 -SkipUi` | 27 组功能断言全过、文件大小闸门 OK、退出码 0 |
+| DPI | `.\scripts\capture-b1-dpi.ps1` | 100/125/150/175 全 OK，200 如实标「给不了」 |
+
+### 本轮先红后绿的一处
+
+`MiyousheDailyTests.跨零点只看日期不看小时` 第一版写成「减 10 小时」——从 10:00 往前十小时正好落在 00:00，还是同一天，测试自己红了。改成「减 11 小时」并在断言前加 `Assert.NotEqual(last.Date, Now.Date)` 锁住「这条用例真的跨了天」。不先确认分歧存在，这种时区/日期用例在本机会永远绿，换台机器才翻车（S1 已经吃过一次）。
+
+### 测试条数只增不减
+
+本轮新增 `tests/DragonButler.Core.Tests/MiyousheDailyTests.cs`（13 条）+ `tests/DragonButler.App.UiTests/MiyoushePanelTests.cs` 新增 1 条（`米游社_没登录时下一行是空的而不是乱说`），没有删任何一条。
+
+---
+
+## 四、有什么没做到 / 要注意
+
+1. **没做真跑签到**。要真跑得有人拿手机扫码，本轮所有验证都在「未登录」与「假凭证」两侧做。**扫一次真码、真签一趟这件事还没发生**，谁签字谁负责。
+2. **只做签到**。看体力、每日任务、游戏内签到（原神/星铁的 in-game）都没接——面板和设置页都明写了这句，没有假装有。
+3. **不影响「一条龙」的判定链**。`StartDragonCore` 与 `_bgi` 状态一行没动，米游社是独立的一条线。
+4. **200% DPI 给不了**。本机显卡驱动最高只到 175%，这一档的实测数据缺，矩阵里标了缺，没编。
+5. **凭证的边界要跟用户说清**：DPAPI user scope 挡的是别的 Windows 账户，同账户下任何程序都能解开。这条写在方案与代码注释里，界面上写的是「凭证只存在这台电脑上，加密的」——这句不算错，但不要升级成「安全」。
+6. **P1 插件包的 `logging.log` 含 6 条明文 `cookie_token_v2`**，已在 P1 轮处理（删除），处理方式与验证命中数记在 `docs/plans/v2-p1-miyoushe-plugin-intake.md`。本轮没有从那个包里捞任何凭证。
+
+---
+
+## 五、三选一
+
+- **返工**：指出哪一条不对，我按原顺序重做。
+- **通过**：保持不动，本轮到此为止。
+- **合入主线**：`git switch main; git merge --no-ff feat/v2-b1-miyoushe`，然后按发版五步走。

@@ -127,8 +127,8 @@
                     </StackPanel>
                 </Button>
 
-                    <!-- 米游社（v2 / B2）：占位卡。只开一扇窗说清「还在准备中」，
-                         底下没有任何功能代码——用户明确说不着急做，将来照现成的实现来。 -->
+                    <!-- 米游社（v2 / B1）：扫码登录 + 每日签到。功能实现在
+                         Miyoushe/MiyoushePanel.cs，接口层在 Core\Miyoushe\。 -->
                     <Button x:Name="CardMiyoushe"
                         Style="{StaticResource LauncherCard}"
                         AutomationProperties.AutomationId="Launcher_Card_Miyoushe"
@@ -139,7 +139,7 @@
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="功能开发中，先占个位置"
+                        <TextBlock Text="扫码登录，每天自己签一次"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"
@@ -147,8 +147,8 @@
                     </StackPanel>
                 </Button>
 
-                    <!-- 插件卡（v2 / B2）：诚实显示「v2 还没有插件运行环境」，
-                         并把规范文档的位置写出来。这一轮只写规范，不写加载器。 -->
+                    <!-- 插件卡（v2 / 插件化）：点开是插件目录与安装入口，
+                         装包要过完整性 → 签名 → 隔离三道闸门。 -->
                     <Button x:Name="CardPlugin"
                         Style="{StaticResource LauncherCard}"
                         AutomationProperties.AutomationId="Launcher_Card_Plugin"
@@ -159,7 +159,7 @@
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="让别人写的小工具挂进来"
+                        <TextBlock Text="装一个 zip，三道校验过了才装上"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"

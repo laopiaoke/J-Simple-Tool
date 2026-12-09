@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 插件是独立发行物：net8.0（不带 -windows），主程序是 WPF 也不影响它。
+         这条不是为了将来跨平台，是为了让插件不依赖 WPF，主程序换界面时插件不用重编。 -->
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Miyoushe.Plugin</AssemblyName>
+    <RootNamespace>Miyoushe.Plugin</RootNamespace>
+    <!-- 插件包不打 deps.json 之外的杂项，也不需要可执行入口。 -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <IsPackable>false</IsPackable>
+    <!-- 插件不进主程序的打包产物，自己单独发。 -->
+    <IsPublishable>false</IsPublishable>
+    <!-- 版本号独立于主程序：这个数字只跟契约与插件行为有关。 -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Private=false：只在编译时引用契约，运行时由主程序的上下文提供。
+         把这个 dll 复制进插件目录会让「契约版本比对」失去意义。 -->
+    <ProjectReference Include="..\DragonButler.PluginContract\DragonButler.PluginContract.csproj"
+                      Private="false" />
+  </ItemGroup>
+
+</Project>
