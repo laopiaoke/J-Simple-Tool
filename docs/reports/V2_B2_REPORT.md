@@ -169,3 +169,53 @@ CI run [`48069673558`](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/4
 重拍过截图就必须先 `git lfs push --all origin main`，正常 `git push` 别加 `--no-verify`。
 另外那两个 `J的简单工具` 进程是 `capture-b2.ps1` 截完没退干净的，会锁住 `DragonButler.Core.dll`
 让 `verify.ps1` 报「探针与替身编译失败」——跑闸门前先 `Get-Process JSimpleTool | Stop-Process -Force`。
+
+## 八、发版：v0.3
+
+**产物**：`发布\v2\JSimpleTool-v2-v0.3-win-x64.zip`（66792192 B，sha256 `3C926CC620421B4C8F3901CB3D8CA60725813DF55FD4CB8078758CDB2B304453`），
+解开目录 `JSimpleTool-v2-v0.3-win-x64\`（exe 69.0 MB，`FileVersion 0.3.0.0` /
+`ProductVersion 0.3.0+67ddab61…`，`怎么用.txt` 16946 B）。已传 Release：
+<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v0.3>
+
+**第一次 tag 为什么红**：run `48215148573` 报
+`版本对不上：tag 是 v0.3（基准 v0.3），csproj 是 1.47.1（对应 v1.47.1）`。
+根子不在 v0.3，在这条流水线是给 v1 写的——`版本号与 tag 一致` 只读
+`Dragon Butler/Dragon Butler.csproj`，release job 也只跑 `package.ps1 -Variant all`
+并只认 `*portable*` / `*runtime-dependent*` 两个 zip。v2 打 tag 必然这样红，
+而且是先红在版本校验、再红在找不到资产，两处都得改。
+
+**改法**（分支 `chore/v2-release-pipeline` → `chore/v2-release-scripts`，合并 `653ff24` / `8de4b2a`）：
+
+| 文件 | 改动 |
+| --- | --- |
+| `scripts/product-for-tag.ps1` | 新增。两个 csproj 的 `<Version>` 各读一遍（去掉补位 `.0`），对上哪个 tag 就报哪个；都对不上抛错，同时对上两个也抛错 |
+| `scripts/release-tag.ps1` | 新增。校验产物 → 记 SHA256 → 建 Release → 传资产，按产品分流；`-DryRun` 只验不碰远端 |
+| `.github/workflows/build.yml` | 只留调用：verify 里判 tag，release 里 `product` 判定后分流打包；main 上走 `-DryRun` 只验 v1 打包链 |
+
+第一版是把判定内联进 `build.yml` 的，结果文件涨到 22548 B，
+撞了 20 KB 闸门（`文件大小：有 1 个文件超过 20 KB`）。抽成脚本后 `build.yml` 回到 17355 B。
+
+**两处只有真跑才会露的坑**：
+
+1. **新脚本必须带 UTF-8 BOM**。`write` 工具落的是无 BOM，PS 5.1 按 ANSI 读中文，
+   当场一串 `表达式或语句中包含意外的标记` / `字符串缺少终止符` / `语句块或类型定义中缺少右"}"`。
+   补 BOM 后 `product-for-tag.ps1 -Tag v0.3` 正常输出 `v2`。
+2. **`release-tag.ps1` 里 `$env:RUNNER_TEMP` 本地是 null**。原来先用它 `Join-Path` 再判空，
+   `Set-StrictMode -Version Latest` 下直接抛。改成先判空取 `$env:TEMP` 再拼。
+
+**验证**：`product-for-tag.ps1` 三个用例手跑过——`v0.3` → `v2`、`v1.47.1` → `v1`、
+`v9.9` → 抛「版本对不上」；`release-tag.ps1 -Product v2 -DryRun` 本地跑通，
+输出 `63.70 MB sha256=3C926CC6…` 与「干跑结束」。
+
+**tag 流水线最终绿**：run
+[`48220545941`](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/48220545941) success（`v0.3`），
+Release 自动建好并挂上资产。CI 打出来的 zip 是 66961246 B，与本地的 66792192 B 不是一个字节数
+（编译绝对路径差异，与 v0.2 时同一个现象），已按惯例用 `gh release upload --clobber`
+把本地产物覆盖上去，现在 Release 上是 66792192 B。
+
+**顺带记两条踩过的**：
+
+- **`git push` 被 `GH008` 拒**：`remote: error: Your push referenced at least 2 unknown Git LFS objects`。
+  两张新截图的 LFS 对象没上传。`git lfs push --all origin main`（221 个对象 / 29 MB）之后重推通过。
+- **hosts 里 `github.com` 被钉了 IP**，`140.82.113.4` 不通、`20.205.243.166` 也不通，
+  逐个探到 `140.82.121.4` 稳定可用。现在 hosts 是 `140.82.121.4 github.com`。
