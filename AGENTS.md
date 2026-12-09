@@ -43,6 +43,26 @@
      DTO 与接口定义，**不许出现任何 URL、盐、UA、签名函数**。
    - 现有直连代码（`src/DragonButler.Core/Miyoushe/*`、`src/DragonButler.App/Miyoushe/*`）
      在插件跑通之前作为**迁移来源**保留，但不再新增协议逻辑；迁移完成后按条删净。
+
+     **过渡期临时存在（2026-12-10 登记，看到这两份不要当违规处理）**：插件侧
+     `src/DragonButler.Miyoushe.Plugin/Protocol/` 是从 Core 侧整份拷过去的，两边现在
+     逐文件同名同尺寸（`MiyousheQr` 三件套 9.8/9.1/15.8 KB、`MiyousheApi` 14 KB、
+     `QrCode` 16.2 KB、`Redact` 6.2 KB……），唯一差别是 `namespace` 与
+     `MiyousheSignService` 的凭证入口（Core 走 `ICredentialStore`，插件走
+     `Func<MiyousheCredential, Task>? onSaved`）。这是**拷贝重复，不是合并**：
+     `src/DragonButler.Core/Miyoushe/` 与 `src/DragonButler.App/Miyoushe/` 那 15 个文件
+     是待摘的迁移来源，**只许删不许增**。
+     - 摘除顺序（用户定的）：插件下载入口 → `BeginQrLogin` 接线 → 摘 Core 副本 → 真签到验证。
+       **动 Core 副本前必须先问用户**，不许先斩后奏。
+     - 摘除清单（协议类，随插件接线完成一起删）：`MiyousheApi` / `MiyousheEndpoints` /
+       `MiyousheHttp` / `MiyousheQr` 三件套 / `MiyousheSignService` / `QrCode` / `Redact` /
+       `SignOutcome` / `MiyousheCredential`，连同引用它们的测试（`MiyousheTests.cs`
+       里的 QR、签名、端点、脱敏四组）一起迁移到插件侧测试工程。
+     - 主程序侧留着不删的（它们不是协议）：`CredentialVault`（DPAPI 保险库，主程序持有）、
+       `MiyousheDaily`（跨零点判定）、`MiyousheJournal`（留痕）、`MiyousheStatus`（进
+       `shell.json` 的状态）；`App/Miyoushe/` 下的 `IMiyousheBackend` /
+       `DirectMiyousheBackend` / `PluginMiyousheBackend` / `MiyoushePanel` / `MiyousheRunner` /
+       `QrBitmap` 也留；`MiyousheLoginWindow` 在 `BeginQrLogin` 接线完成后删。
 2. **米游社功能永远可拆：主程序 ↔ 插件契约独立成包，双方版本化。**
    - 契约包工程：`src/DragonButler.PluginContract/`，程序集名 `DragonButler.PluginContract`。
    - 契约版本号独立于主程序版本号；主程序启动时比对插件声明的 `ContractVersion`，
@@ -325,7 +345,9 @@ git push origin main
 - 读 `.gitignore` 这类带中文的文件，`Get-Content` 在 pwsh 控制台显示乱码是**控制台按 GBK 显示**，文件本身通常是 UTF-8，别急着转码。
 - 控制台中文乱码不等于文件坏了：先用 `[System.IO.File]::ReadAllText` 确认一次。
 - **判断「没人引用」必须全库扫 `.md` / `.txt` / `.cs`，包括 `docs/reports/` 下各版本交付报告里的「产出物表」**。v1.45.2 清图时只扫了现行文档，漏掉 8 张有登记的产出物（差点删掉）。删东西之前先打包备份到仓库外——这次能补回全靠它。
+- **文件大小闸门曾经假绿（2026-12-10 已修）**：`scripts/check-file-size.ps1` 默认查暂存区，合并之后暂存区是空的，脚本打印「文件大小：没有要检查的文件」并 `exit 0`——绿色，但一个文件都没查。2026-12-09 那次 `git push` 就是这么被骗过一次，pre-push 放行、真正的超标文件到事后才发现。**现状**：默认改为查 `git ls-files` 全量；`-Staged` 才是只看暂存区；两种模式下取不到待查清单（空暂存区 / 不在仓库里）一律打印「未检查」并 `exit 2`，不再用 0 冒充通过。`-All` 保留为等价旧写法（`verify.ps1:188` 与 `build.yml:124` 仍在用）。自己脚本里判断成败时**看退出码是不是 0，不要看有没有红色文字**。
 - **`--no-verify` 在本项目禁用**。它跳过的是整个 pre-push 钩子，Git LFS 的上传也一起跳过——`*.png` 走 LFS，只要这一轮重拍过截图，远端就会回 `remote: error: GH008: Your push referenced at least 1 unknown Git LFS object: <sha>` 直接拒收（B2 收尾轮实测）。要么正常 `git push` 让它跑闸门，要么纯文档时用 `DRAGON_SKIP_VERIFY=1`（那个只跳闸门、不跳 LFS）。
+- **`GH008 unknown Git LFS objects` 的正确解法是 `git lfs push --all`，不是删图也不是 `--no-verify`**。现象：`git push` 一路跑到最后，远端 `pre-receive hook declined`，报 `remote: error: GH008: Your push referenced at least 8 unknown Git LFS objects:` 后面跟一串 sha，并提示 `Try to push them with 'git lfs push --all'`。先看缺的是哪些、在不在本地：`git lfs status` 会列出 `Objects to be pushed to origin/main`，**有这一节就说明对象在本地、只是没上传**。补传 `git lfs push --all origin main`，跑完再 `git push origin main`。2026-12-09 实测 229 个对象 30 MB 传了约 6 分钟。**这是本机第三条慢链路，三条分开记**：CI artifact（`productionresultssa4.blob.core.windows.net`，25–483 KB/s，每 5 分钟必断，要 8 路 Range 并行）／Release 资源（`*.githubusercontent.com`，Steam++ 接管，6–8 MB/s，不慢）／**LFS（`github-cloud.githubusercontent.com` 或 LFS API，实测 13 KB/s，30 MB 走了 6 分钟，慢但不轻易断，挂着等就行）**。别把 13 KB/s 当成网络故障去重试，它就是这个速度。
 - **「莫名编译红」先查残留进程，别反复重跑碰运气**。`scripts/capture-b2.ps1` / `capture-v03-miyoushe.ps1` 这类截图脚本如果中途没退干净，留下的 `JSimpleTool` 进程会锁住 `bin\Release\...\DragonButler.Core.dll`，`dotnet build` 报 `MSB3021: ... being used by another process`，而单独 build 探针却是 0 错误——看起来像闸门坏了。先 `Get-Process JSimpleTool | Stop-Process -Force` 再跑。
 - **`github.com` 在 hosts 里被钉了 IP**（现为 `20.205.243.166`），这是这台机器连不上 GitHub 时的权宜之计。push 卡在 `Connection was reset` / `Could not connect ... after 21079 ms` 时，**先看 hosts 里那一行还通不通**（`curl.exe -sS -o NUL --max-time 8 --resolve github.com:443:<ip> https://github.com`），不要先怀疑网络。换 IP 前先逐个探一遍，别顺手写一个没验过的进去。
 - **改完 .ps1 先确认 BOM 还在**：apply_patch / edit 会把带 BOM 的脚本写成无 BOM，PS 5.1 随后按 GBK 读，整份脚本按语法错误炸掉（报的是「意外的标记」而不是编码问题，很容易误判成改坏了代码）。本机只有 PS 5.1，没有 pwsh 7 兜底。改完用解析器验一次：`[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts\x.ps1), [ref]$null, [ref]$err)`，`$err.Count` 必须是 0。`scripts/` 下 `capture-ui01.ps1` / `capture-ui01-narrow.ps1` / `capture-dpi-matrix.ps1` / `capture-resolution-matrix.ps1` / `e1r-merge-self-check.ps1` 五个存量文件就是无 BOM 且带中文的，在这台机器上直接跑必炸（解析错误 13/2/20/23/1 条），要跑先补 BOM。

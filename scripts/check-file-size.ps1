@@ -5,12 +5,18 @@
 # 本地钩子能被 --no-verify 绕过，CI 不能。
 #
 # 用法：
-#   ./scripts/check-file-size.ps1                 # 检查暂存区（提交前钩子用）
-#   ./scripts/check-file-size.ps1 -All            # 检查工作区全部被跟踪文件（CI 用）
-#   ./scripts/check-file-size.ps1 -Staged         # 显式指定暂存区
+#   ./scripts/check-file-size.ps1                 # 检查全部被跟踪文件（默认，CI 与钩子都用这个）
+#   ./scripts/check-file-size.ps1 -Staged         # 只检查暂存区（想快速看这一笔提交时用）
+#   ./scripts/check-file-size.ps1 -All            # 兼容旧写法，等价于默认
+#
+# 为什么不默认查暂存区：暂存区为空时它会一个文件都不查、打印「没有要检查的文件」然后 exit 0，
+# 看起来是绿的，其实什么都没验——2026-12-09 合并后 push 就是这么被骗过一次。
+#
+# 取不到待查清单（暂存区为空、git 不可用）一律 exit 2 并明说「未检查」，
+# 不许用 0 表示「没问题」。
 param(
-    [switch]$All,
-    [switch]$Staged
+    [switch]$Staged,
+    [switch]$All   # 保留：CI 与钩子历史上写过 -All，等价于默认行为
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,18 +70,23 @@ function Test-Skip([string]$path) {
     return $false
 }
 
-# 取待查清单：暂存区（默认）或工作区全部被跟踪文件
+# 取待查清单：默认全部被跟踪文件，-Staged 才只看暂存区
 $files = @()
-if ($All) {
-    $files = @(git ls-files)
-} else {
+if ($Staged) {
     # --diff-filter=ACM：新增、复制、修改；删除的不用查
     $files = @(git diff --cached --name-only --diff-filter=ACM)
+} else {
+    $files = @(git ls-files)
 }
 
 if ($files.Count -eq 0) {
-    Write-Host '文件大小：没有要检查的文件'
-    exit 0
+    if ($Staged) {
+        Write-Host '文件大小：未检查——暂存区是空的（-Staged 模式下没有文件可查）' -ForegroundColor Red
+        Write-Host '要么先 git add，要么去掉 -Staged 查全部被跟踪文件。' -ForegroundColor Yellow
+    } else {
+        Write-Host '文件大小：未检查——git ls-files 返回空（不在仓库里，或 git 不可用）' -ForegroundColor Red
+    }
+    exit 2
 }
 
 $bad = @()
@@ -85,15 +96,15 @@ foreach ($f in $files) {
     if (Test-Skip $norm) { continue }
     if ($Whitelist -contains $norm) { continue }
 
-    # 暂存区里取大小（提交进去的实际字节），工作区模式直接读磁盘
+    # -Staged 从暂存区取大小（提交进去的实际字节），默认模式直接读磁盘
     $size = 0
-    if ($All) {
-        if (-not (Test-Path -LiteralPath $f)) { continue }
-        $size = (Get-Item -LiteralPath $f).Length
-    } else {
+    if ($Staged) {
         $s = git cat-file -s ":$f" 2>$null
         if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($s)) { continue }
         $size = [int]$s
+    } else {
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        $size = (Get-Item -LiteralPath $f).Length
     }
 
     if ($size -gt $LimitBytes) {

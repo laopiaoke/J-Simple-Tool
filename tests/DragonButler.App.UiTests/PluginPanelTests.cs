@@ -165,6 +165,41 @@ public sealed partial class ShellTests
         Assert.DoesNotContain("别人写", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 在线获取那一段在：刷新按钮与状态行都在，且按钮能点。
+    /// 这一条不点刷新——点了会真连 api.github.com，离线时白等三十秒。
+    /// </summary>
+    [Fact]
+    public void 插件_在线获取入口在且刷新鲜可点()
+    {
+        using var sandbox = new PluginSandbox();
+        using Shell shell = sandbox.Open(out Window window);
+
+        AutomationElement? refresh = Find(window, "Plugin_RefreshButton");
+        Assert.NotNull(refresh);
+        Assert.True(refresh!.AsButton().IsEnabled, "「刷新列表」看着是按钮，但不能点");
+
+        Assert.NotNull(Find(window, "Plugin_MarketStateText"));
+        _ = shell;
+    }
+
+    /// <summary>
+    /// 打开这一屏不许自己联网：状态行必须停在「点刷新」，
+    /// 不能一打开就变成「正在取…」或直接列出什么。
+    /// </summary>
+    [Fact]
+    public void 插件_打开时不偷偷联网()
+    {
+        using var sandbox = new PluginSandbox();
+        using Shell shell = sandbox.Open(out Window window);
+
+        string text = Find(window, "Plugin_MarketStateText").Name;
+        _ = shell;
+
+        Assert.Contains("刷新列表", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("正在取", text, StringComparison.Ordinal);
+    }
+
     /// <summary>把一棵子树里的字全拼起来（卡片与行都是容器里套 TextBlock）。</summary>
     private static string CollectRowText(AutomationElement root)
     {
