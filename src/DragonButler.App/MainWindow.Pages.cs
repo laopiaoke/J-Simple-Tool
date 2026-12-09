@@ -314,7 +314,8 @@ public partial class MainWindow
         var state = new TextBlock
         {
             Text = "当前状态：一条龙、开机自启、定时与排班、关机守卫都能用；"
-                 + "失败推送还没有真实通道，插件这一轮只出了规范，米游社只占了个位置。",
+                 + "失败推送还没有真实通道，插件这一轮只出了规范；米游社能扫码登录并签到，"
+                 + "但只做签到，看体力、每日任务还没接。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 12,
             LineHeight = 20,

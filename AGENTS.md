@@ -6,15 +6,101 @@
 
 仓库里同时住着两个产品，别混：
 
-- **v2（当前在做的）**：对外名 **J的简单工具**（英文 **J's Simple Tool**），工程 `src/DragonButler.App/`，程序集名 `JSimpleTool`（产物 `JSimpleTool.exe`），打包 `scripts/package-v2.ps1`，产物在 `发布\v2\`。
-- **v1（冻结，只维护不发新功能）**：对外名一条龙管家 / Dragon Butler，工程 `Dragon Butler/`，打包 `scripts/package.ps1`。
+- **v2（唯一主力）**：对外名 **J的简单工具**（英文 **J's Simple Tool**），工程 `src/DragonButler.App/`，程序集名 `JSimpleTool`（产物 `JSimpleTool.exe`），打包 `scripts/package-v2.ps1`，产物在 `发布\v2\`。
+- **v1（纪念区，只归档不处理）**：对外名一条龙管家 / Dragon Butler，工程 `Dragon Butler/`，打包 `scripts/package.ps1`。定位见下节。
 
 命名边界（v2/N1 定）：改名只到「对外可见名 + 程序集名 + 打包产物」，**命名空间 `DragonButler.*` 与源码目录 `src/DragonButler.App/` 不动**（和 v1 共用前缀，改了必然波及冻结区）；`AutoStart.ValueName` 也保持 `"DragonButler"`（那是注册表里已登记条目的键，改了会让老朋友变孤儿）。
 
-- 主工程：`Dragon Butler/`（`Dragon Butler.csproj`，隐式编译，新增 `.cs` 自动纳入）
-- 测试探针：`tests/CoordinatorProbe/`（84 入口 + `ui` 渲染截图）；替身程序：`tests/StubTool/`
-- 打包：`scripts/package.ps1`；发布说明抽取：`scripts/release-notes.ps1`
+- v2 主工程：`src/DragonButler.App/`（WPF）+ `src/DragonButler.Core/`（net8.0，无 `-windows`）；测试 `tests/DragonButler.Core.Tests/`、`tests/DragonButler.App.UiTests/`；解决方案 `DragonButler.sln`；打包 `scripts/package-v2.ps1`
+- v1 主工程：`Dragon Butler/`（`Dragon Butler.csproj`，隐式编译）
+- v1 测试探针：`tests/CoordinatorProbe/`（84 入口 + `ui` 渲染截图）；替身程序：`tests/StubTool/`
+- v1 打包：`scripts/package.ps1`；发布说明抽取：`scripts/release-notes.ps1`
 - 分支 `main`，远端 `https://github.com/laopiaoke/J-Simple-Tool.git`
+
+## v1 / v2 定位（2026-12-09 拍板，最高优先级）
+
+用户拍板新定位：**v1「一条龙管家」已放弃，v2「J的简单工具」是唯一主力。** 放弃理由是功能堆砌、没真正解决需求——v2 是推倒重做的结果。
+
+1. **v1 是纪念区，不是冻结区**：不开发、不修缮、不修 bug、不重构。发现 v1 的任何问题**只记录归档，不处理**。v1 的代码、文档、Release 一律保持原样。此前的「v1 冻结期不动」措辞一律按本条理解，范围不再收窄到某个里程碑。
+2. **v1 的唯一价值是教训库**：踩坑记录（时区钟面铁律、验收只认真机、效率模式不用 `SetParent`、`--no-verify` 禁用、BOM 补回、artifact 续传循环等）已被 v2 吸收的不再回头翻；未吸收但对 v2 适用的，核对后择要迁入本文件。
+3. **v2 功能准入**：每个新功能开工前必须先回答「这解决用户的什么真实需求」，写进该功能的计划文档**首行**。答不上、或理由是「顺手」「别人都有」「将来可能」的，停下报给用户拍板，不许直接开工。
+4. **v2 backlog（由提炼稿「7 项未完成」重定性）**：M3 推送通道、M4 极客门、关机守卫弹窗化（弹窗 + 三按钮 + 状态行）、早报三行、跟随系统主题、规则页横幅、`AfterRunActionService` 失败不拦关机（收尾时以决议为准，现在不动）。这 7 项按第 3 条逐个过筛后排进 v2 计划，**不按 M 路线图老顺序硬做**。
+5. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
+
+## 米游社插件化（2026-12-09 拍板，架构红线，最高优先级）
+
+用户拍板：**B1 米游社直连模式拆成插件**。主程序只留米游社卡片 UI + 插件下载/安装入口，
+所有米游社协议逻辑（二维码、换凭证、DS 签名、签到、风控适配）全部归插件。
+米游社风控变化时只改插件，**主程序零改动**。
+
+### 一、架构红线
+
+1. **主程序只保留米游社卡片 UI + 插件下载/三层校验入口。** 与米游社协议相关的一切代码
+   （二维码生成与轮询、stoken/cookie_token 换取、DS 签名与签名算法、设备指纹、风控适配、
+   签到接口）**禁止出现在主程序**——出现即架构违规。
+   - 判定口径：「主程序」= `src/DragonButler.App/` + `src/DragonButler.Core/` 里除
+     `Plugins/` 之外的任何文件。契约包 `src/DragonButler.PluginContract/` 只允许出现
+     DTO 与接口定义，**不许出现任何 URL、盐、UA、签名函数**。
+   - 现有直连代码（`src/DragonButler.Core/Miyoushe/*`、`src/DragonButler.App/Miyoushe/*`）
+     在插件跑通之前作为**迁移来源**保留，但不再新增协议逻辑；迁移完成后按条删净。
+2. **米游社功能永远可拆：主程序 ↔ 插件契约独立成包，双方版本化。**
+   - 契约包工程：`src/DragonButler.PluginContract/`，程序集名 `DragonButler.PluginContract`。
+   - 契约版本号独立于主程序版本号；主程序启动时比对插件声明的 `ContractVersion`，
+     不匹配即拒绝加载（不猜着兼容）。
+   - `IMiyoushePlugin : IPluginBase`，最终版契约（以此为准，历史草稿一律作废）：
+
+     ```csharp
+     Task<PluginManifest> GetManifestAsync();
+     Task<AccountInfo> GetAccountInfoAsync(CredentialHandle h, CancellationToken ct);
+     LoginQrSession BeginQrLogin(QrWindowHost host);   // 返回带 Poll() 的会话
+     Task<CheckinResult> CheckinAsync(CredentialHandle h, CancellationToken ct);
+     Task<RunReports> RunReportsAsync(CredentialHandle h, CancellationToken ct);
+     Task<PluginHealthStatus> GetHealthAsync();
+     ```
+3. **签到真实跑通之前，B1 直签的 403 / 限流只记录不修**——那是米游社侧的应答，不是本地 bug。
+   把现象、时间、接口、返回原文记进 `docs/reports/V2_B1_REPORT.md`，不写绕过。
+
+### 二、三层安全闸门（顺序固定，任一失败即拒绝加载并提示）
+
+1. **完整性**：`SHA-256` 比对包内 `manifest.json` 声明的哈希。
+2. **真实性**：`ed25519` 签名校验。**公钥在主程序里，私钥永不出仓库**
+   （私钥不存在于本仓库任何路径；签名由发布方离线完成）。
+3. **隔离**：`AssemblyLoadContext` 隔离加载。插件**禁** `Process.Start`、**禁**反射出域、
+   **禁**持久化凭证（凭证只经 `CredentialHandle` 传递，句柄本体留在主程序侧）。
+
+任一失败即拒绝加载并提示，**不许猜着兼容**。
+
+### 三、插件包格式
+
+- Release 资产名固定：`plugin-<name>-<ver>.zip`，同目录附 `plugin-<name>-<ver>.zip.sha256`
+  与 `plugin-<name>-<ver>.zip.sig`（64 字节 ed25519 原始签名）。
+- zip 内必须含 `manifest.json`（`name` / `version` / `contractVersion` / `entryAssembly` /
+  `entryType` / `sha256` 自述），DLL 加载走 `AssemblyLoadContext` 隔离 + 清单校验。
+
+### 四、下载安装流（三者缺一不可）
+
+三层校验按序执行、全部通过才允许执行：
+**完整性（SHA-256）→ 真实性（ed25519）→ 隔离（ALC 加载）**。
+
+### 现状（2026-12-09 实测，决议未变）
+
+| 项 | 落在哪 | 怎么验的 |
+|---|---|---|
+| 契约包 | `src/DragonButler.PluginContract/`（`ContractVersion.Current = "1.0.0"`） | 编译通过，在 `DragonButler.sln` 里 |
+| 三层闸门 + 加载器 + 安装器 | `src/DragonButler.Core/Plugins/`（`PluginGate` / `PluginLoader` / `PluginInstaller` / `Ed25519` / `HostCredentialBroker`） | `PluginGateTests` 39 条 + `PluginInstallerTests` 22 条，实测 61 条全通过 |
+| 打包签名工具 | `tools/PluginSigner/`（**不进 solution**，是发布方手上的钳子） | `newkey` / `pack` / `verify` / `install` / `key` 五个命令；`pack` 打完用三道闸门自验，公钥对不上返回 4 |
+| 发布私钥 | 仓库外 `%USERPROFILE%\.dragon\plugin-release-seed.hex` | 存在即成立；`PluginSigner key` 核对「私钥推出的公钥 = `PluginGate.BuiltInPublicKeyHex`」 |
+| 主界面入口 | `src/DragonButler.App/MainWindow.xaml.cs:206` `Plugins.PluginPanel.Build(...)` | 界面元素 `Plugin_InstallButton` / `Plugin_OpenFolderButton` / `Plugin_RowStateText` 在 UIA 树里实测可见 |
+| 米游社插件本体 | `src/DragonButler.Miyoushe.Plugin/`（`AssemblyName=Miyoushe.Plugin`，`Version 0.1.0`） | 打好 `plugin-miyoushe-0.1.0.zip`（36,704 B）真装进 `%LocalAppData%\DragonButler\v2\plugins\miyoushe`，米游社面板上出现 `签到由：插件 米游社 0.1.0` |
+| 成功路径测试 | `PluginInstallerTests.用对的私钥签的包能装上并且能列出来` | 临时密钥签、临时密钥验，装完去 `ListInstalled()` 找那一行；产品路径那条仍由 `没有真私钥时安装必然停在验签` 钉住 |
+
+**换公钥等于换代**：`PluginGate.BuiltInPublicKeyHex` 换一次，所有老包立刻装不上，必须全部重签重发。
+只在「那把私钥丢了」或「从来没造过钥匙」的时候做，做完在 Release Notes 里写明。
+
+### 待用户拍板（原文语义不明，未落地）
+
+- 指令末段「签名验真按钮中的坐标楼层，必须先关闭这共识」一句语义不明，
+  用户自述「留待用户拍板是否保留」。**未写进任何代码或验收项**，等用户明确。
 
 ## 产品决议（v2 增补，任何任务不得推翻）
 
@@ -242,6 +328,15 @@ git push origin main
 - **`--no-verify` 在本项目禁用**。它跳过的是整个 pre-push 钩子，Git LFS 的上传也一起跳过——`*.png` 走 LFS，只要这一轮重拍过截图，远端就会回 `remote: error: GH008: Your push referenced at least 1 unknown Git LFS object: <sha>` 直接拒收（B2 收尾轮实测）。要么正常 `git push` 让它跑闸门，要么纯文档时用 `DRAGON_SKIP_VERIFY=1`（那个只跳闸门、不跳 LFS）。
 - **「莫名编译红」先查残留进程，别反复重跑碰运气**。`scripts/capture-b2.ps1` / `capture-v03-miyoushe.ps1` 这类截图脚本如果中途没退干净，留下的 `JSimpleTool` 进程会锁住 `bin\Release\...\DragonButler.Core.dll`，`dotnet build` 报 `MSB3021: ... being used by another process`，而单独 build 探针却是 0 错误——看起来像闸门坏了。先 `Get-Process JSimpleTool | Stop-Process -Force` 再跑。
 - **`github.com` 在 hosts 里被钉了 IP**（现为 `20.205.243.166`），这是这台机器连不上 GitHub 时的权宜之计。push 卡在 `Connection was reset` / `Could not connect ... after 21079 ms` 时，**先看 hosts 里那一行还通不通**（`curl.exe -sS -o NUL --max-time 8 --resolve github.com:443:<ip> https://github.com`），不要先怀疑网络。换 IP 前先逐个探一遍，别顺手写一个没验过的进去。
+- **改完 .ps1 先确认 BOM 还在**：apply_patch / edit 会把带 BOM 的脚本写成无 BOM，PS 5.1 随后按 GBK 读，整份脚本按语法错误炸掉（报的是「意外的标记」而不是编码问题，很容易误判成改坏了代码）。本机只有 PS 5.1，没有 pwsh 7 兜底。改完用解析器验一次：`[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts\x.ps1), [ref]$null, [ref]$err)`，`$err.Count` 必须是 0。`scripts/` 下 `capture-ui01.ps1` / `capture-ui01-narrow.ps1` / `capture-dpi-matrix.ps1` / `capture-resolution-matrix.ps1` / `e1r-merge-self-check.ps1` 五个存量文件就是无 BOM 且带中文的，在这台机器上直接跑必炸（解析错误 13/2/20/23/1 条），要跑先补 BOM。
+- **-f 里点中文属性名会静默出空**：'{0}' -f $r.请求 在 PS 5.1 下解析成空值，导出的表格整列空白，而屏幕上明明打印了值。构造哈希表时就把键写全（请求 = $want），别指望后面按中文名取。
+- **收到「tidy / 整理 / 收拾」这类动词，先跑 `git status` + 扫目录再开口**。空转是这个仓库出现过的真实故障（连发三次「tidy一下」零工具调用），不是形容词。
+- **任务书点名的路径查不到，就报「未定位」并停手，不要新建一个等价物绕过去**。UI01 首版任务书点的 `src/`、`tests/DragonButler.App.UiTests`、`docs/v2-test-inventory.md`、`docs/ui-reference-qq.md` 当时全不存在，停下来报比造一个假的更省事。
+- **截图前先把目标窗提到最前**，否则还开着的「设置」窗会压在上面，出来的是别人的图。
+- **收增补 / 转述决议时加一列「现状」，别把决议照抄成事实**。AGENTS.md v2 增补收进来时就有三条与仓库实际不符（写着「五件套已就位」，实际只有一半）。
+- **短指令收到却零回复，先怀疑是上下文断点，不要把指令再解释一遍**。实测：连发三次「tidy一下」全部零工具调用、零 assistant 文本，第四次带上压缩检查点才接上——当时不是理解问题，是那一轮的消息流断了，模型根本没开始。判据是「turn 内 assistant 条数 = 0」而不是「答得不好」。遇到答非所问或空答：**原样重发同一条指令**，别改写、别猜用户改主意了，也别先道歉解释。
+- **zstd 会话文件是多帧的**：`session.v4.jsonl.zstd` 43.2 MB 里塞了 30,601 个独立帧，`zstd -d` 只解第一帧。要全量得自己扫 `28 B5 2F FD` 魔数逐帧解（`C:\Desktop\_nfr\unz2.js` 是现成脚本）。
+
 
 ## 两条硬规矩
 

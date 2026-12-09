@@ -175,6 +175,22 @@ public sealed class ShellSettings
     /// </para>
     /// </summary>
     public string Theme { get; set; } = "";
+
+    /// <summary>
+    /// 米游社的非敏感状态（v2 / B1）：开没开、上次签的什么时候、结果是什么。
+    ///
+    /// <para>
+    /// <b>凭证不在这里。</b>cookie / stoken / stuid / mid 走
+    /// <see cref="Miyoushe.CredentialVault"/>，那份是 DPAPI 加密的单个文件；
+    /// 这个文件是明文 JSON，谁打开都能看，所以只放用户在界面上看得见的东西。
+    /// </para>
+    ///
+    /// <para>
+    /// 老设置文件里没有这个键，读出来是默认值（关着、没签过），界面上的表现就是
+    /// 「还没用过米游社」——不是错误状态，也不用迁移。
+    /// </para>
+    /// </summary>
+    public Miyoushe.MiyousheStatus Miyoushe { get; set; } = new();
 }
 
 /// <summary>
