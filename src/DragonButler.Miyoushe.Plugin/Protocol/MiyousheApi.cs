@@ -36,7 +36,9 @@ public static class MiyousheApi
     {
         var req = new HttpRequestMessage(jsonBody == null ? HttpMethod.Get : HttpMethod.Post, url);
 
-        req.Headers.TryAddWithoutValidation("DS", MiyousheDs.Ds(web));
+        // body 必须原样拼进签名：2026-12-10 实测只算 salt&t&r 会被回 -10001，
+        // 拼上 b&q= 立刻进业务层。拼的必须与下面 StringContent 用的是同一个字符串。
+        req.Headers.TryAddWithoutValidation("DS", MiyousheDs.Ds(web, null, jsonBody));
         req.Headers.TryAddWithoutValidation("x-rpc-app_version", MiyousheDs.AppVersion);
         req.Headers.TryAddWithoutValidation("x-rpc-client_type", MiyousheDs.ClientType);
         req.Headers.TryAddWithoutValidation("x-rpc-device_id",
