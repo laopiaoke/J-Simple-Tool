@@ -207,6 +207,47 @@ public sealed class PluginCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task 白名单外的地址只说不在名单里_域名只进本地流水账()
+    {
+        // 屏幕上报不报域名是产品口径：报了等于把白名单当枚举反馈送回去。
+        // 但出了事必须查得到是谁给的地址，所以完整地址（去掉查询串）落一行流水账。
+        var offer = new PluginOffer("miyoushe", "0.1.0", 3,
+            "https://evil.example/plugin-miyoushe-0.1.0.zip?token=secret",
+            GoodUrl + "plugin-miyoushe-0.1.0.zip.sha256",
+            GoodUrl + "plugin-miyoushe-0.1.0.zip.sig");
+
+        string log = Path.Combine(_dir, "catalog.log");
+        Environment.SetEnvironmentVariable(PluginCatalog.LogPathVariable, log);
+
+        try
+        {
+            HttpFetcher fetch = (_, _) => Task.FromResult(new byte[] { 1 });
+
+            (string? zip, string? problem) = await PluginCatalog.DownloadAsync(offer, _dir, fetch, CancellationToken.None);
+
+            Assert.Null(zip);
+            Assert.NotNull(problem);
+
+            // 屏幕侧：不提域名，也不提完整的地址。
+            Assert.Contains("不在允许列表里", problem);
+            Assert.DoesNotContain("evil.example", problem);
+            Assert.DoesNotContain("https://", problem);
+
+            // 本地账：文件名与域名都在，查询串不在（那是可能夹带凭证的地方）。
+            Assert.True(File.Exists(log));
+            string line = File.ReadAllText(log);
+            Assert.Contains("plugin-miyoushe-0.1.0.zip", line);
+            Assert.Contains("evil.example", line);
+            Assert.DoesNotContain("token=secret", line);
+            Assert.DoesNotContain("?", line);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PluginCatalog.LogPathVariable, null);
+        }
+    }
+
+    [Fact]
     public async Task 取列表时网络断了返回原话而不是抛异常()
     {
         HttpFetcher fetch = (_, _) => throw new HttpRequestException("没有网络");

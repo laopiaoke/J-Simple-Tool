@@ -72,6 +72,12 @@ public static class PluginCatalog
     /// <summary>单次取包的上限。超了直接判失败，不往磁盘上写半截东西。</summary>
     public const long MaxPackageBytes = 8L * 1024 * 1024;
 
+    /// <summary>
+    /// 地址流水账的位置。<b>测试要靠这个环境变量把它指到临时目录</b>，
+    /// 否则每跑一条用例就往用户真实的 LocalAppData 里写一行。
+    /// </summary>
+    public const string LogPathVariable = "DRAGONBUTLER_PLUGIN_CATALOG_LOG";
+
     private static readonly string[] AllowedHosts =
     {
         "api.github.com",
@@ -277,7 +283,10 @@ public static class PluginCatalog
             {
                 if (!IsAllowed(url))
                 {
-                    return (null, "跳过：" + fileName + " 的地址不在允许列表里（" + url + "）。");
+                    // 屏幕上只说「不在允许列表里」，不报域名——报出来等于把白名单当枚举反馈送给发布页。
+                    // 完整地址进本地流水账，要查的时候翻得到。
+                    NoteRejected(fileName, url);
+                    return (null, "跳过：" + fileName + " 的地址不在允许列表里。");
                 }
 
                 byte[] bytes = await fetch(url, token).ConfigureAwait(false);
@@ -349,6 +358,36 @@ public static class PluginCatalog
     {
         int cut = url.IndexOf('?', StringComparison.Ordinal);
         return cut > 0 ? url[..cut] : url;
+    }
+
+    /// <summary>
+    /// 被白名单拒掉的地址记一行。<b>查询串先抹掉</b>——拒掉的原因正是「不知道这是谁给的地址」，
+    /// 那就更不能把里面可能夹带的 token 原样落盘。
+    ///
+    /// <para>写不进去只当没写：这一行是给人查案用的，不该反过来拦住下载流程。</para>
+    /// </summary>
+    private static void NoteRejected(string fileName, string url)
+    {
+        try
+        {
+            string? over = Environment.GetEnvironmentVariable(LogPathVariable);
+            string path = string.IsNullOrWhiteSpace(over)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DragonButler", "v2", "plugin-catalog.log")
+                : over;
+
+            string? dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            string line = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss")
+                          + " 拒绝 " + fileName + " " + Redact(url) + Environment.NewLine;
+            File.AppendAllText(path, line, new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // 日志写不进去不影响判断结论。
+        }
     }
 
     private static void Cleanup(List<string> written)

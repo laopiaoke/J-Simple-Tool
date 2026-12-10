@@ -119,7 +119,7 @@
 | 契约包 | `src/DragonButler.PluginContract/`（`ContractVersion.Current = "1.0.0"`） | 编译通过，在 `DragonButler.sln` 里 |
 | 三层闸门 + 加载器 + 安装器 | `src/DragonButler.Core/Plugins/`（`PluginGate` / `PluginLoader` / `PluginInstaller` / `Ed25519` / `HostCredentialBroker`） | `PluginGateTests` 39 条 + `PluginInstallerTests` 22 条，实测 61 条全通过 |
 | 打包签名工具 | `tools/PluginSigner/`（**不进 solution**，是发布方手上的钳子） | `newkey` / `pack` / `verify` / `install` / `key` 五个命令；`pack` 打完用三道闸门自验，公钥对不上返回 4 |
-| 发布私钥 | 仓库外 `%USERPROFILE%\.dragon\plugin-release-seed.hex` | 存在即成立；`PluginSigner key` 核对「私钥推出的公钥 = `PluginGate.BuiltInPublicKeyHex`」 |
+| 发布私钥 | 仓库外本机安全位置（**路径不入仓库**，见维护方本地文档） | 存在即成立；`PluginSigner key` 核对「私钥推出的公钥 = `PluginGate.BuiltInPublicKeyHex`」；加密离线备份与轮换流程见 `docs/plans/plugin-key-rotation.md` |
 | 主界面入口 | `src/DragonButler.App/MainWindow.xaml.cs:206` `Plugins.PluginPanel.Build(...)` | 界面元素 `Plugin_InstallButton` / `Plugin_OpenFolderButton` / `Plugin_RowStateText` 在 UIA 树里实测可见 |
 | 米游社插件本体 | `src/DragonButler.Miyoushe.Plugin/`（`AssemblyName=Miyoushe.Plugin`，`Version 0.1.0`） | 打好 `plugin-miyoushe-0.1.0.zip`（36,704 B）真装进 `%LocalAppData%\DragonButler\v2\plugins\miyoushe`，米游社面板上出现 `签到由：插件 米游社 0.1.0` |
 | 成功路径测试 | `PluginInstallerTests.用对的私钥签的包能装上并且能列出来` | 临时密钥签、临时密钥验，装完去 `ListInstalled()` 找那一行；产品路径那条仍由 `没有真私钥时安装必然停在验签` 钉住 |
