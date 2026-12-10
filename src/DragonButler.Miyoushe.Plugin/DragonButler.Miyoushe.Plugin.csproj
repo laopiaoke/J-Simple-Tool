@@ -15,7 +15,7 @@
     <!-- 插件不进主程序的打包产物，自己单独发。 -->
     <IsPublishable>false</IsPublishable>
     <!-- 版本号独立于主程序：这个数字只跟契约与插件行为有关。 -->
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
