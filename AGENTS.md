@@ -25,7 +25,17 @@
 2. **v1 的唯一价值是教训库**：踩坑记录（时区钟面铁律、验收只认真机、效率模式不用 `SetParent`、`--no-verify` 禁用、BOM 补回、artifact 续传循环等）已被 v2 吸收的不再回头翻；未吸收但对 v2 适用的，核对后择要迁入本文件。
 3. **v2 功能准入**：每个新功能开工前必须先回答「这解决用户的什么真实需求」，写进该功能的计划文档**首行**。答不上、或理由是「顺手」「别人都有」「将来可能」的，停下报给用户拍板，不许直接开工。
 4. **v2 backlog（由提炼稿「7 项未完成」重定性）**：M3 推送通道、M4 极客门、关机守卫弹窗化（弹窗 + 三按钮 + 状态行）、早报三行、跟随系统主题、规则页横幅、`AfterRunActionService` 失败不拦关机（收尾时以决议为准，现在不动）。这 7 项按第 3 条逐个过筛后排进 v2 计划，**不按 M 路线图老顺序硬做**。
-5. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
+5. **插件在线获取的三件未做**（2026-12-10 登记，`docs/reports/V2_PLUGIN_MARKET_REPORT.md` 末尾同名单）：离线 / 超时的重试按钮、把 8 MB 上限与被拦域名写进失败提示、插件卸载。**卸载排在整体改版之前**——改版会重排功能项，功能先补齐再换皮。
+6. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
+
+## 前端整体改版（2026-12-10 立项，排所有任务之后）
+
+用户对 v2 现有界面的判断：**Win11 原生控件拼装风与 UI01 范式脱节**，插件调色板由 `PluginPanel` 逐个 `new` 原生控件拼成，和启动器/功能窗不是一路。
+
+1. **现状冻结，不再打磨外观**。已被指出的违和点（插件面板外观）**不删功能、不删窗口、不逐个调样式**——现在改的每一处都会被改版推翻，等于白做。改动只允许落在功能与行为上。
+2. **立项形式**：外部设计师出 **4 版风格样张**，选型后统一切换。届时插件面板一并重做，**可能并进主界面**（不再单独开窗）。
+3. **排序**：前端改版排在**所有任务之后**。主线仍是米游社插件化（`BeginQrLogin` 接线 → Core 副本摘除 → 真签到验证），改版不许提前插队、不许以「顺手统一一下」的名义改任何界面文件。
+4. **报「外观不一致」不用修，登记即可**；报「功能不对」照常修。
 
 ## 米游社插件化（2026-12-09 拍板，架构红线，最高优先级）
 
@@ -209,6 +219,7 @@ v2 新工程不引用这些句子：关于页在 v2 / UI01b 里已改成「功�
 4. **同一缺陷修 5 轮仍不过 → 停手上报「未能解决：XX」**。禁止硬绕、禁止降级断言骗绿、禁止注释掉失败场景。
 5. **交付截图必须是真实运行态**（真实窗口镶边、任务栏、可辨识运行痕迹），禁设计器假图。截图 + 修复日志 + 解释，三样缺一不可。
 6. **DPI 100% / 125% / 150% / 200% 四档必测**。
+7. **会弹出可见窗口前必须预告**（2026-12-10 用户拍板）：真机验收要弹窗（功能窗、关于窗、插件窗、扫码窗、守卫条），**先在回复里写一句「接下来会弹出 XX 窗口做真机验证」再启动**，不许无预警弹窗。弹窗对用户是侵入动作，和「截图前先把目标窗提到最前」同族——那条管的是截图对不对，这条管的是用户知不知情。清单里没有的窗口，按同一个标准补。
 
 **现状**：`CoordinatorProbe ui …` 出的是无头渲染图（`RenderTargetBitmap`），不是真机截图，**不能拿来充当交付截图**；它只证明布局数值。真机自测要另起一次。
 
@@ -349,7 +360,17 @@ git push origin main
 - **`--no-verify` 在本项目禁用**。它跳过的是整个 pre-push 钩子，Git LFS 的上传也一起跳过——`*.png` 走 LFS，只要这一轮重拍过截图，远端就会回 `remote: error: GH008: Your push referenced at least 1 unknown Git LFS object: <sha>` 直接拒收（B2 收尾轮实测）。要么正常 `git push` 让它跑闸门，要么纯文档时用 `DRAGON_SKIP_VERIFY=1`（那个只跳闸门、不跳 LFS）。
 - **`GH008 unknown Git LFS objects` 的正确解法是 `git lfs push --all`，不是删图也不是 `--no-verify`**。现象：`git push` 一路跑到最后，远端 `pre-receive hook declined`，报 `remote: error: GH008: Your push referenced at least 8 unknown Git LFS objects:` 后面跟一串 sha，并提示 `Try to push them with 'git lfs push --all'`。先看缺的是哪些、在不在本地：`git lfs status` 会列出 `Objects to be pushed to origin/main`，**有这一节就说明对象在本地、只是没上传**。补传 `git lfs push --all origin main`，跑完再 `git push origin main`。2026-12-09 实测 229 个对象 30 MB 传了约 6 分钟。**这是本机第三条慢链路，三条分开记**：CI artifact（`productionresultssa4.blob.core.windows.net`，25–483 KB/s，每 5 分钟必断，要 8 路 Range 并行）／Release 资源（`*.githubusercontent.com`，Steam++ 接管，6–8 MB/s，不慢）／**LFS（`github-cloud.githubusercontent.com` 或 LFS API，实测 13 KB/s，30 MB 走了 6 分钟，慢但不轻易断，挂着等就行）**。别把 13 KB/s 当成网络故障去重试，它就是这个速度。
 - **「莫名编译红」先查残留进程，别反复重跑碰运气**。`scripts/capture-b2.ps1` / `capture-v03-miyoushe.ps1` 这类截图脚本如果中途没退干净，留下的 `JSimpleTool` 进程会锁住 `bin\Release\...\DragonButler.Core.dll`，`dotnet build` 报 `MSB3021: ... being used by another process`，而单独 build 探针却是 0 错误——看起来像闸门坏了。先 `Get-Process JSimpleTool | Stop-Process -Force` 再跑。
-- **`github.com` 在 hosts 里被钉了 IP**（现为 `20.205.243.166`），这是这台机器连不上 GitHub 时的权宜之计。push 卡在 `Connection was reset` / `Could not connect ... after 21079 ms` 时，**先看 hosts 里那一行还通不通**（`curl.exe -sS -o NUL --max-time 8 --resolve github.com:443:<ip> https://github.com`），不要先怀疑网络。换 IP 前先逐个探一遍，别顺手写一个没验过的进去。
+- **`github.com` 在 hosts 里被钉了 IP**（2026-12-10 换成 `20.175.192.147`），这是这台机器连不上 GitHub 时的权宜之计。push 卡在 `Connection was reset` / `Operation too slow. Less than 1000 bytes/sec` / `Could not connect ... after 21079 ms` 时，**先看 hosts 里那一行还通不通**，不要先怀疑网络。
+  - **探测姿势**（一个 IP 一条命令，别只看「能 ping」——ping 走 ICMP，跟 443 通不通没关系）：
+    ```powershell
+    curl.exe -sS -o NUL -w "%{http_code} %{time_total}`n" --max-time 6 --resolve github.com:443:<IP> https://github.com
+    ```
+    `200` 且 `time_total` 在 1–3 秒内算通；`000` 是连不上（超时 / RST）。**每次换 IP 前对候选逐个跑三遍**，只认 3/3 全通的。
+  - **候选池取法**：`nslookup github.com 8.8.8.8` / `nslookup github.com 223.5.5.5` 拿当前解析；再补一批历史常见的（`140.82.112.3` / `140.82.113.4` / `140.82.114.3` / `140.82.121.4` / `20.27.177.113` / `20.175.192.147` / `20.205.243.166` / `20.26.156.215` / `20.233.83.145` / `4.237.22.38`）。
+  - **IP 会漂，同一 IP 五分钟前 3/3 通、五分钟后 0/3**。2026-12-10 实测：`140.82.121.4` / `140.82.113.4` / `20.205.243.166` / `20.27.177.113` / `4.237.22.38` 全 000；`20.26.156.215` / `20.233.83.145` / `20.87.245.0` / `20.175.192.147` / `140.82.112.3` / `140.82.114.3` 都 200。所以「上次那个 IP 现在还能用」不是可继承的结论，每次卡住都要重探。
+  - **改 hosts 只用 `ReadAllText` + 正则替换 + `WriteAllText`**，别用 `Set-Content`（会重排/丢行），改完 `Select-String -Path $h -Pattern 'github'` 回读确认只有一行。
+  - **SSH 这条路在本机不通**：`ssh.github.com:443`（`20.205.243.160`）能连，但 `~/.ssh` 里只有 `known_hosts`、没有私钥，`Permission denied (publickey)`。走 HTTPS + `gh auth token` 是唯一路径，别为了绕 hosts 去折腾 SSH。
+  - `api.github.com` / `codeload.github.com` / `github-cloud.githubusercontent.com` 不受 `github.com` 那一行影响，push 挂了先单独验这几个，能分清是「hosts 的锅」还是「整体断网」。
 - **改完 .ps1 先确认 BOM 还在**：apply_patch / edit 会把带 BOM 的脚本写成无 BOM，PS 5.1 随后按 GBK 读，整份脚本按语法错误炸掉（报的是「意外的标记」而不是编码问题，很容易误判成改坏了代码）。本机只有 PS 5.1，没有 pwsh 7 兜底。改完用解析器验一次：`[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts\x.ps1), [ref]$null, [ref]$err)`，`$err.Count` 必须是 0。`scripts/` 下 `capture-ui01.ps1` / `capture-ui01-narrow.ps1` / `capture-dpi-matrix.ps1` / `capture-resolution-matrix.ps1` / `e1r-merge-self-check.ps1` 五个存量文件就是无 BOM 且带中文的，在这台机器上直接跑必炸（解析错误 13/2/20/23/1 条），要跑先补 BOM。
 - **-f 里点中文属性名会静默出空**：'{0}' -f $r.请求 在 PS 5.1 下解析成空值，导出的表格整列空白，而屏幕上明明打印了值。构造哈希表时就把键写全（请求 = $want），别指望后面按中文名取。
 - **收到「tidy / 整理 / 收拾」这类动词，先跑 `git status` + 扫目录再开口**。空转是这个仓库出现过的真实故障（连发三次「tidy一下」零工具调用），不是形容词。
