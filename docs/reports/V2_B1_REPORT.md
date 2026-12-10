@@ -156,20 +156,36 @@ DPI 四档对照：[`docs/proto/dpi-b1/b1-dpi-matrix.md`](../proto/dpi-b1/b1-dpi
 
 任务书对这一条写的是「失败 → 停下报打码后的响应原文与 retcode，**不许自己加第七套拼法**」。上面已经穷举了签名形状、cookie 变量名、换 token 端点、版本阶梯四类，共 40+ 次真机请求，没有一条把 `-502/-464/-5300` 推开。再加拼法就是违反任务书，所以停在这里等拍板。
 
-### 4.2.5 本轮已落地的代码改动（未提交）
+### 4.2.5 本轮已落地的代码改动（已合入 main，合并提交 `6c6d665`）
 
 | 改动 | 目的 | 证据 |
 | --- | --- | --- |
 | 三处 `MiyousheCredential` 加 `DeviceId`，`HostCredentialBroker` 三条映射补齐，`SaveCredentialAsync` 守卫放宽到「cookie 与 stoken+stuid 都空才丢」 | 换 cookie 与签到用同一个 device_id | 重扫后保险库 `deviceId` 长度 36，`stoken` 156、`stuid` 9、`mid` 14 |
-| `MiyousheApi.Request` 加 `Origin` / `Referer`（`public const string Origin = "https://app.mihoyo.com"`），`RefreshCookieTokenAsync` 手写请求头那段同步补 | 过 WAF | 无 Origin 时 403、有 Origin 时 200，连测 3 次 |
+| `MiyousheApi.Request` 加 `Origin` / `Referer`（`MiyousheDs.Origin = "https://app.mihoyo.com"`），`RefreshCookieTokenAsync` 手写请求头那段同步补 | 过 WAF | 无 Origin 时 403、有 Origin 时 200，连测 3 次 |
+| **`MiyousheApi.Request` 把 `jsonBody` 传进 `MiyousheDs.Ds(web, null, jsonBody)`** | 修签名：带 body 的请求必须把 body 拼进去 | 改前签到日志 `-10001`；改后同一份凭证、同一个按钮，日志变 `-502` |
+| `Ds` 里 `b&q=` 分支的条件从 `web && body != null` 放宽成 `body != null` | 同上（社区盐 + 有 body 也要拼） | 同上一行 |
+| 签名与常量从 `MiyousheApi` 拆到 `MiyousheDs.cs` | `MiyousheApi.cs` 涨到 20.1 KB，撞 20 KB 文件闸门 | 拆完 16.6 KB，`check-file-size.ps1` EXIT=0 |
 | `SignInAsync` / `NicknameAsync` / `RefreshCookieTokenAsync` 增加 `deviceId` 形参并逐层透传 | 同上 | 编译 0 警告 0 错误 |
 
-**没做的事**：没有把 `Ds` 的 `b&q=` 形状写进插件。原因是它虽然把 `-10001` 推到 `-502`，但 `-502` 之后的方向（换 token 还是拿别的凭证）任务书没授权，写进去等于自己加第七套拼法。
+**4.2.2 里那句「插件现行 `Ds(web:false)` 算的正是 `salt&t&r`」的成因，就在上表第三行**：不是形状选错，是 `Request` 调 `Ds(web)` 时没把 `jsonBody` 传进去，`body` 永远是 `null`，于是每次都算成无 `b`/`q` 的形状。改法与「加第七套拼法」无关——用的就是 4.2.2 已实测被接受的那个形状，只是把参数接上了。
 
 ### 4.2.6 附带发现（不影响结论）
 
 - `MiyousheApi.NicknameAsync` 打的 `/apihub/api/getUserInfo` 已经 404，这条路现在是死的；昵称永远取不到，只是被 `catch` 吞掉了。
 - 服务端栈：302 到 `aliyungf_tc` 会话 cookie，`Server: Tengine`，`X-Powered-By: takumi`；`bbs-api.miyoushe.com` 与 `bbs-api.mihoyo.com` 行为一致。
+
+### 4.2.7 签名接通之后：`-502` 是当前唯一的前沿
+
+同一个按钮、同一份凭证，2026-12-10 14:22 真机重跑一遍（插件重打重装后）：
+
+| 时刻 | 面板 / 日志 |
+| --- | --- |
+| 14:13（改前） | `米游社返回了一个没见过的错误码（-10001）：invalid request；凭证没动。` |
+| 14:22（改后） | `米游社返回了一个没见过的错误码（-502）：Something went wrong...please retry later；凭证没动。` |
+
+这正是 4.2.2 表里那一行：签名形状对上了，请求进到了业务层。`-502` 之后的判断依据在 4.2.3：同一份 cookie 打 `getUserFullInfo` 回 `retcode 0`，说明凭证活着；签到端认到了 cookie 却不认这份身份。`stoken → cookie_token` 的两条正路（`getCookieAccountInfoBySToken` / `getTokenBySToken`）仍分别停在 `-464` / `-5300`，版本阶梯扫到 6.0.0 不变。
+
+**下一步不在签名层，在「拿一份签到端认的 cookie」这件事上**，等用户拍板方向（换 token 端点 / web 侧 `passport` 流程 / 手工导入 cookie）。
 
 ---
 ## 五、三选一

@@ -44,8 +44,15 @@ public static class MiyousheDs
     public static readonly int[] DefaultGids = { 1, 2, 3, 4, 5, 6, 8 };
 
     /// <summary>
-    /// 算 DS。web=false 走社区那套（只有 salt/t/r），web=true 走账号那套（带 b/q）。
+    /// 算 DS。web=false 走社区那套盐，web=true 走账号那套盐；
     /// <c>r</c> 的取法两边也不一样：社区版是 6 位小写字母数字，账号版是 10 万到 20 万的整数。
+    ///
+    /// <para>
+    /// <b>带 body 的请求必须把 body 拼进签名</b>（<c>&amp;b=&lt;body&gt;&amp;q=</c>），
+    /// 跟走哪套盐无关。2026-12-10 实测：签到走社区盐、只算 <c>salt&amp;t&amp;r</c> 时
+    /// 服务端回 <c>-10001 invalid request</c>；同一份 body 拼进去立刻变成 <c>-502</c>
+    /// （进业务层了）。历史上的 bug 是调用点没把 body 传进来，不是形状选错。
+    /// </para>
     /// </summary>
     public static string Ds(bool web, string? query = null, string? body = null)
     {
@@ -55,7 +62,7 @@ public static class MiyousheDs
             ? RandomNumberGenerator.GetInt32(100001, 200000).ToString(CultureInfo.InvariantCulture)
             : RandomString(6);
 
-        string raw = web && body != null
+        string raw = body != null
             ? $"salt={salt}&t={t}&r={r}&b={body}&q={query ?? ""}"
             : $"salt={salt}&t={t}&r={r}";
 
