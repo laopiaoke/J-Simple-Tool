@@ -37,6 +37,7 @@
 | [`V2_U1_REPORT.md`](V2_U1_REPORT.md) | v2 U1 深色默认 + 浅色可选，主题即时切换 |
 | [`V2_B2_REPORT.md`](V2_B2_REPORT.md) | v2 B2 首页五卡定稿，删真机/演示，关于并入设置页 |
 | [`V2_B1_REPORT.md`](V2_B1_REPORT.md) | v2 B1 米游社扫码登录与每日签到 |
+| [`V2_PLUGIN_MARKET_REPORT.md`](V2_PLUGIN_MARKET_REPORT.md) | v2 插件在线获取入口：列出线上三件套并一键安装 |
 
 缺项说明：v2 的 **T0（程序送到能打开的地方）、R1（状态看得懂 / 随时能停 / 卡住能发现）、R2（定时启动）** 三轮**无独立报告**，证据见会话答复（`session-b15e957b-550a-4388-ad41-9f6c19748dae` 第 27–29 轮）。此处不补写报告——事后补写会伪造时间线。
 
