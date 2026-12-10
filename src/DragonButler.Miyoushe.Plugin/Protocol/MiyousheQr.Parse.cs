@@ -178,7 +178,7 @@ public static partial class MiyousheQr
         req.Headers.TryAddWithoutValidation("x-rpc-app_id", AppId);
         req.Headers.TryAddWithoutValidation("x-rpc-client_type", "2");
         req.Headers.TryAddWithoutValidation("x-rpc-device_id", deviceId);
-        req.Headers.TryAddWithoutValidation("x-rpc-app_version", MiyousheApi.AppVersion);
+        req.Headers.TryAddWithoutValidation("x-rpc-app_version", MiyousheDs.AppVersion);
         req.Headers.TryAddWithoutValidation("x-rpc-sys_version", "12");
         req.Headers.TryAddWithoutValidation("x-rpc-channel", "miyousheluodi");
         req.Headers.TryAddWithoutValidation("x-rpc-device_name", "Xiaomi");

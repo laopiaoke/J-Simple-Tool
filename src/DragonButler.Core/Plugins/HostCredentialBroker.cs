@@ -76,6 +76,7 @@ public sealed class HostCredentialBroker : IPluginHostServices
             Stuid = credential.Stuid,
             Mid = credential.Mid,
             Nickname = credential.Nickname,
+            DeviceId = credential.DeviceId,
             SavedAt = credential.At,
         });
     }
@@ -106,6 +107,7 @@ public sealed class HostCredentialBroker : IPluginHostServices
             Stuid = envelope.Stuid,
             Mid = envelope.Mid,
             Nickname = envelope.Nickname,
+            DeviceId = envelope.DeviceId,
             At = envelope.SavedAt == default ? DateTimeOffset.Now : envelope.SavedAt,
         });
 
@@ -127,7 +129,10 @@ public sealed class HostCredentialBroker : IPluginHostServices
         ArgumentNullException.ThrowIfNull(envelope);
         ct.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(envelope.Cookie))
+        // 判据与 CreateCredentialAsync 一致：空 cookie 但 stoken + uid 齐全的也要收，
+        // 否则「只有 stoken」这条路的回写会被整份丢掉（device_id 也就永远补不上）。
+        if (string.IsNullOrWhiteSpace(envelope.Cookie)
+            && (string.IsNullOrWhiteSpace(envelope.Stoken) || string.IsNullOrWhiteSpace(envelope.Stuid)))
             return Task.CompletedTask;
 
         CredentialVault.Save(_vaultPath, new MiyousheCredential
@@ -137,6 +142,7 @@ public sealed class HostCredentialBroker : IPluginHostServices
             Stuid = envelope.Stuid,
             Mid = envelope.Mid,
             Nickname = envelope.Nickname,
+            DeviceId = envelope.DeviceId,
             At = envelope.SavedAt == default ? DateTimeOffset.Now : envelope.SavedAt,
         });
 

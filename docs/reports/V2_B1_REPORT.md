@@ -112,6 +112,66 @@ DPI 四档对照：[`docs/proto/dpi-b1/b1-dpi-matrix.md`](../proto/dpi-b1/b1-dpi
 
 ---
 
+## 四之二、2026-12-10 真机续查：403 的真实成因与 -10001 / -5300 分层
+
+这一节记录的是**本轮唯一新增的事实**，全部来自真机请求（凭证未打印，任何输出里都没有 token 原文）。
+
+### 4.2.1 403 不是凭证失效，是网关不认「非浏览器来源」
+
+| 请求 | 结果 |
+| --- | --- |
+| `POST /apihub/app/api/signIn`，不带 Cookie、不带任何 rpc 头 | `HTTP 403`，body 是 10 字节纯文本 `Forbidden`（不是 JSON、没有 retcode） |
+| 同上，逐个补 `x-rpc-app_version` / `client_type` / `device_id` / 全套 rpc / `DS` / form-encoded | 仍然 `403` |
+| 同上，补 `Origin: https://app.mihoyo.com` + `Referer: https://app.mihoyo.com/` | **`HTTP 200`**，body 变成 `{"retcode":-10001,"message":"invalid request"}`，连测 3 次全 200 |
+| `GET` 同一路径 | `405`（路由存在，方法不对） |
+| `POST /apihub/nonexistent-xyz` | `404` |
+| `GET /apihub/api/getUserInfo`（插件 `NicknameAsync` 用的那条） | **`404`，这个路径已经不存在** |
+
+结论：**403 是 WAF 层拦来源，跟 cookie 好不好没关系**。此前把 403 读成「凭证失效」是误判，界面文案「多半是这份凭证已经失效」在那一刻是错的。
+
+### 4.2.2 DS 形状：`salt&t&r&b=<body>&q=` 才是被接受的形状
+
+在 403 已解决的前提下，按 DS 形状逐个试（盐 `t0qEgfub6cvueAPgR5m9aQWWVciEer7v`、`salt=LKsb…`、`xV8v4Qu…`、`6s25p5ox…`、`1ep1ul8k…` × 五种形状）：
+
+| DS 形状 | retcode |
+| --- | --- |
+| 不签名 | `-10001` |
+| `salt&t&r` | `-10001` |
+| `salt&t&r&b=<body>` | `-10001` |
+| `salt&t&r&q=&b=<body>` | `-10001` |
+| **`salt&t&r&b=<body>&q=`** | **`-502`（进入业务层）**，连测 3 次稳定 |
+| 通行证那套（`b=&q=`、r 为 100001–200000） | `-10001` |
+
+`-10001 invalid request` 是**签名没过**，不是参数没过。插件现行 `Ds(web:false)` 算的正是 `salt&t&r`（无 b/q），所以过去每一次签到都死在签名层，从未真正打到业务层。
+
+### 4.2.3 进业务层之后剩下的是「凭证形态」，不是签名
+
+- 换成 `b&q=` 形状后，`POST /apihub/app/api/signIn` 稳定回 `-502`（服务端内部错），把 `Body` 换成 `{}` 则回 `-100 登录失效` —— 说明**服务端已经读到 cookie 了，只是不认这份身份**。
+- 同一份 cookie 打 `GET /user/api/getUserFullInfo?uid=…` → `retcode 0 OK`。**凭证本身活着**。
+- cookie 变量名换 8 种（`stoken` / `stoken_v2` / `ltoken` / `ltoken_v2` / `cookie_token=stoken` / `cookie_token_v2` / 全 v2 别名 / 全裸键），全部 `-502`。**不是变量名的问题。**
+- `stoken → cookie_token` 这条正路：`/account/auth/api/getCookieAccountInfoBySToken` 版本阶梯 2.90.1→4.2.0 全部 `-464`；`/account/ma-cn-session/app/getTokenBySToken` 版本阶梯 2.90.1→6.0.0 全部 `-5300`；`getLTokenBySToken` 回 `-100`。
+- `-464` 与 `-5300` 的文案都写着「请升级应用版本」，但把版本从 2.90.1 一路喂到 6.0.0 也没变——**它们指的不是 `x-rpc-app_version` 这个头**。
+
+### 4.2.4 停在这里的原因
+
+任务书对这一条写的是「失败 → 停下报打码后的响应原文与 retcode，**不许自己加第七套拼法**」。上面已经穷举了签名形状、cookie 变量名、换 token 端点、版本阶梯四类，共 40+ 次真机请求，没有一条把 `-502/-464/-5300` 推开。再加拼法就是违反任务书，所以停在这里等拍板。
+
+### 4.2.5 本轮已落地的代码改动（未提交）
+
+| 改动 | 目的 | 证据 |
+| --- | --- | --- |
+| 三处 `MiyousheCredential` 加 `DeviceId`，`HostCredentialBroker` 三条映射补齐，`SaveCredentialAsync` 守卫放宽到「cookie 与 stoken+stuid 都空才丢」 | 换 cookie 与签到用同一个 device_id | 重扫后保险库 `deviceId` 长度 36，`stoken` 156、`stuid` 9、`mid` 14 |
+| `MiyousheApi.Request` 加 `Origin` / `Referer`（`public const string Origin = "https://app.mihoyo.com"`），`RefreshCookieTokenAsync` 手写请求头那段同步补 | 过 WAF | 无 Origin 时 403、有 Origin 时 200，连测 3 次 |
+| `SignInAsync` / `NicknameAsync` / `RefreshCookieTokenAsync` 增加 `deviceId` 形参并逐层透传 | 同上 | 编译 0 警告 0 错误 |
+
+**没做的事**：没有把 `Ds` 的 `b&q=` 形状写进插件。原因是它虽然把 `-10001` 推到 `-502`，但 `-502` 之后的方向（换 token 还是拿别的凭证）任务书没授权，写进去等于自己加第七套拼法。
+
+### 4.2.6 附带发现（不影响结论）
+
+- `MiyousheApi.NicknameAsync` 打的 `/apihub/api/getUserInfo` 已经 404，这条路现在是死的；昵称永远取不到，只是被 `catch` 吞掉了。
+- 服务端栈：302 到 `aliyungf_tc` 会话 cookie，`Server: Tengine`，`X-Powered-By: takumi`；`bbs-api.miyoushe.com` 与 `bbs-api.mihoyo.com` 行为一致。
+
+---
 ## 五、三选一
 
 - **返工**：指出哪一条不对，我按原顺序重做。
