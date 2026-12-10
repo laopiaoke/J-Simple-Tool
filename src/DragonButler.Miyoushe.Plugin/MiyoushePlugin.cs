@@ -39,7 +39,7 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
     public string Version => PluginVersion;
 
     /// <summary>插件自己的版本号。改行为就加这个数，别动契约版本。</summary>
-    internal const string PluginVersion = "0.1.0";
+    internal const string PluginVersion = "0.1.1";
 
     /// <inheritdoc />
     public void Bind(IPluginHostServices host) => _host = host;
