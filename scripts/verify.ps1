@@ -140,6 +140,22 @@ try {
                     Select-Object -First 10 | Out-String)
     }
 
+    # ---------- 3b-2. 插件侧 xUnit ----------
+    # 插件是独立发行物（net8.0，不依赖 WPF），它的测试跟 Core 一样属于「不碰桌面就能跑」的
+    # 那一类，所以并进闸门。不加这一节的话，插件侧改坏了本地照样绿——实验 A 加白名单时
+    # 就差点漏过去：Core.Tests 里那条数字断言是绿的，因为它测的是另一份白名单。
+    Step 'v2 xUnit（Miyoushe.Plugin）'
+    $plugOut = (dotnet test "tests\DragonButler.Miyoushe.Plugin.Tests\DragonButler.Miyoushe.Plugin.Tests.csproj" `
+                    -c Release 2>&1 | Out-String)
+    $plugExit = $LASTEXITCODE
+    $plugLine = ($plugOut -split "`n" | Select-String -Pattern '已通过!|失败!' | Select-Object -First 1)
+    if ($plugLine) { Write-Host ('  ' + $plugLine.ToString().Trim()) }
+    if ($plugExit -ne 0) {
+        $fail += 'v2 xUnit（Plugin）'
+        Write-Host ($plugOut -split "`n" | Select-String -Pattern '失败|Assert|Expected|Actual' |
+                    Select-Object -First 10 | Out-String)
+    }
+
     # ---------- 3c. v2 真启动（要桌面，-SkipUi 时跳过）----------
     if (-not $SkipUi) {
         Step 'v2 真启动（FlaUI：关于页说明 → 点退出 → 进程退出）'
