@@ -20,3 +20,4 @@
 | [`v2-p1-miyoushe-plugin-intake.md`](v2-p1-miyoushe-plugin-intake.md) | 第三方米游社插件（MihoyoBBSTools）勘察报告：规模、安全审查（第三方打码 / 日志明文凭证 / MIT）、与仓库已有 2164 行 C# 的重合度、接入方式对比与拍板项 |
 | [`v2-p1-miyoushe-plugin-appendix.md`](v2-p1-miyoushe-plugin-appendix.md) | 上文的配套附录：8 项修缮清单（含补丁全文）、19.5 h 工作量分解、证据索引与可重跑命令 |
 | [`miyoushe-core-removal.md`](miyoushe-core-removal.md) | Core 侧米游社协议副本摘除计划：逐文件处置、测试迁移去向、归零判据与真机验证；**计划，未开工** |
+| [`mihoyo-token-exchange-research.md`](mihoyo-token-exchange-research.md) | 换票失败（-464）调研：三个 MIT 参考仓库的端点/盐/头比对、已排除项、三档最小验证实验提案与三条候选路线排序；**只调研，不改代码** |
