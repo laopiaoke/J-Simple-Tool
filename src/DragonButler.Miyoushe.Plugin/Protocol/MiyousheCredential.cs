@@ -53,6 +53,18 @@ public sealed class MiyousheCredential
     public bool CanRefresh => !string.IsNullOrWhiteSpace(Stoken);
 
     /// <summary>
+    /// 有没有 stoken + uid 这一对。2026-12-10 实测：换 cookie_token 十条路全 -464，
+    /// 但扫码回包本身就带 stoken 与 uid，拿它们拼 cookie 头可以直接签到。
+    /// 所以「能签到」不再等价于「有 cookie_token」。
+    /// </summary>
+    [JsonIgnore]
+    public bool HasStokenIdentity => !string.IsNullOrWhiteSpace(Stoken) && !string.IsNullOrWhiteSpace(Stuid);
+
+    /// <summary>这份凭证够不够签一次：有 cookie_token，或者有 stoken + uid。</summary>
+    [JsonIgnore]
+    public bool CanSign => HasCookie || HasStokenIdentity;
+
+    /// <summary>
     /// 拼成请求头里的 Cookie 值：cookie 串 + 账号标识 + stoken。
     /// 顺序按米游社那边的习惯，先 cookie 再标识再 stoken。
     /// </summary>
@@ -63,16 +75,21 @@ public sealed class MiyousheCredential
 
         if (!string.IsNullOrWhiteSpace(Stuid))
         {
+            // 裸键 stuid / mid 不能省：换 cookie_token 那个接口只认裸键，
+            // 只给 ltuid_v2 / ltmid_v2 这类别名时一律回 -100「登录状态失效」——
+            // 看起来像 token 过期，其实是不认识这台设备（2026-12-09、12-10 两次实测）。
             parts.Add("ltuid=" + Stuid.Trim());
             parts.Add("account_id=" + Stuid.Trim());
             parts.Add("ltuid_v2=" + Stuid.Trim());
             parts.Add("account_id_v2=" + Stuid.Trim());
+            parts.Add("stuid=" + Stuid.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(Mid))
         {
             parts.Add("ltmid=" + Mid.Trim());
             parts.Add("ltmid_v2=" + Mid.Trim());
+            parts.Add("mid=" + Mid.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(Stoken))

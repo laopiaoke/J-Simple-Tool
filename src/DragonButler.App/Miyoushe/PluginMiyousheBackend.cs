@@ -17,7 +17,7 @@ namespace DragonButler.App.Miyoushe;
 /// <see cref="SignOutcome"/>。
 /// </para>
 /// </summary>
-internal sealed class PluginMiyousheBackend : IMiyousheBackend
+internal sealed class PluginMiyousheBackend : IMiyousheBackend, IQrLoginSource
 {
     private readonly PluginInstaller _installer;
     private readonly HostCredentialBroker _broker;
@@ -84,4 +84,16 @@ internal sealed class PluginMiyousheBackend : IMiyousheBackend
             At = DateTimeOffset.Now,
         };
     }
+
+    /// <summary>
+    /// 扫码登录。<b>协议在插件里</b>，这里只是把宿主那只手递过去。
+    ///
+    /// <para>
+    /// 要票发生在插件构造函数里（几秒钟的网络往返），所以这个方法可能阻塞几秒。
+    /// 调用方是界面的按钮点击，阻塞会冻住界面——<see cref="PluginQrLoginWindow"/>
+    /// 因此只在窗口 <c>Loaded</c> 之后才调，那时窗口已经画出来了，
+    /// 用户看到的是「正在向米游社要二维码…」而不是一个没反应的程序。
+    /// </para>
+    /// </summary>
+    public LoginQrSession BeginQrLogin(QrWindowHost host) => _plugin.BeginQrLogin(host);
 }

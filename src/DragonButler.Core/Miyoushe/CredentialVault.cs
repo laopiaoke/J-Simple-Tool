@@ -73,8 +73,9 @@ public static class CredentialVault
     public static void Save(string path, MiyousheCredential credential)
     {
         ArgumentNullException.ThrowIfNull(credential);
-        if (!credential.HasCookie)
-            throw new ArgumentException("空凭据不该写进容器：cookie_token 是签到的最低要求。", nameof(credential));
+        if (!credential.CanSign)
+            throw new ArgumentException(
+                "空凭据不该写进容器：至少要 cookie_token，或者 stoken + uid。", nameof(credential));
 
         byte[] plain = Encoding.UTF8.GetBytes(credential.ToJson());
         byte[] cipher = Protect(plain);

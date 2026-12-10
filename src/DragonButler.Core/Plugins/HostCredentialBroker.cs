@@ -66,7 +66,7 @@ public sealed class HostCredentialBroker : IPluginHostServices
             return Task.FromResult<MiyousheCredentialEnvelope?>(null);
 
         MiyousheCredential? credential = CredentialVault.Load(_vaultPath);
-        if (credential == null || !credential.HasCookie)
+        if (credential == null || !credential.CanSign)
             return Task.FromResult<MiyousheCredentialEnvelope?>(null);
 
         return Task.FromResult<MiyousheCredentialEnvelope?>(new MiyousheCredentialEnvelope
@@ -94,7 +94,9 @@ public sealed class HostCredentialBroker : IPluginHostServices
         ArgumentNullException.ThrowIfNull(envelope);
         ct.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(envelope.Cookie))
+        // 只有 cookie 的、或者只有 stoken + uid 的都收：后者是 2026-12-10 起的直签形态。
+        if (string.IsNullOrWhiteSpace(envelope.Cookie)
+            && (string.IsNullOrWhiteSpace(envelope.Stoken) || string.IsNullOrWhiteSpace(envelope.Stuid)))
             return Task.FromResult(CredentialHandle.None);
 
         CredentialVault.Save(_vaultPath, new MiyousheCredential

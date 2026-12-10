@@ -59,6 +59,27 @@ public static class MiyousheApi
         return $"{t},{r},{Md5(raw)}";
     }
 
+    /// <summary>
+    /// 账号那套 DS（<c>salt=LKsb…&amp;t=…&amp;r=…&amp;b=&amp;q=</c>）。
+    ///
+    /// <para>
+    /// <b>为什么单独一个方法</b>：<see cref="Ds"/> 的 web 分支要求传 body 才补 b/q，而换
+    /// cookie_token 是 GET、没有 body，套过去算出来的是社区那套形状，服务端不认，
+    /// 回的正是 -464「请使用最新版本产品」——看着像要升级客户端，其实是签名没对。
+    /// 账号接口的规矩是 b、q 两个键<b>必须出现、值可以是空串</b>。
+    /// </para>
+    /// </summary>
+    /// <param name="query">
+    /// 请求的 query 串（不带 <c>?</c>）。有 query 的 GET 必须把参数原样拼进签名，
+    /// 不然服务端算出来的是另一串哈希，等于没签名。传 null 就是空 q。
+    /// </param>
+    public static string DsAccount(string? query = null)
+    {
+        long t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string r = RandomNumberGenerator.GetInt32(100001, 200000).ToString(CultureInfo.InvariantCulture);
+        return $"{t},{r},{Md5($"salt={SaltApp}&t={t}&r={r}&b=&q={query ?? ""}")}";
+    }
+
     private static string RandomString(int len)
     {
         const string pool = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -131,14 +152,19 @@ public static class MiyousheApi
         }
     }
 
-    /// <summary>把 retcode 翻成人话。没见过的码不硬猜，原样递出去——用户搜得到，我们也补得了规则。</summary>
-    public static string Explain(int code) => code switch
+    /// <summary>
+    /// 把 retcode 翻成人话。没见过的码不硬猜，把服务端原话一起递出去——用户搜得到，我们也补得了规则。
+    /// <paramref name="message"/> 会被 <see cref="Redact.Line"/> 过一遍，凭证不会跟着出门。
+    /// </summary>
+    public static string Explain(int code, string? message = null) => code switch
     {
         0 => "",
         -100 or 10001 or -10002 or 10002 => "登录态过期了。重新登录一次就行。",
         1034 or -3503 => "触发了米游社的风控（多半是请求太快或换了网络）。过一会儿再试。",
         5003 => "这个账号还没在米游社绑定角色，先去米游社 App 里绑一下。",
-        _ => $"米游社返回了一个没见过的错误码（{code}）。过一会儿再试，还不行就把这个码记下来。",
+        // 不认识的码把服务端原话带上（已脱敏）：-464 这类码的意思全在那句话里，
+        // 只留一个数字等于把唯一线索扔掉，用户只能一遍遍重扫。
+        _ => $"米游社返回了一个没见过的错误码（{code}）：{Redact.Line(message)}",
     };
 
     /// <summary>网关自己挡下来时回的是 HTML 不是 JSON，这里把它翻成一句能懂的话。</summary>
@@ -191,7 +217,7 @@ public static class MiyousheApi
             var (code, msg, data) = Split(text);
             if (code != 0)
             {
-                string human = Explain(code);
+                string human = Explain(code, msg);
                 return (false, human.Length > 0 ? human : $"签到没成（retcode {code}）：{Redact.Line(msg)}", 0);
             }
 
@@ -249,26 +275,65 @@ public static class MiyousheApi
                 Mid = credential.Mid,
             }.CookieHeader();
 
-            using HttpRequestMessage req = new(HttpMethod.Get,
-                MiyousheEndpoints.Passport + "/auth/api/getCookieAccountInfoBySToken");
-            req.Headers.TryAddWithoutValidation("Cookie", cookie);
-            req.Headers.TryAddWithoutValidation("User-Agent", MiyousheHttp.UserAgent);
-
-            var (status, body) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
-            if (status != HttpStatusCode.OK) return (false, "", HttpExplain(status));
-
-            var (code, msg, data) = Split(body);
-            if (code != 0)
+            // 版本号要一档一档试。2026-12-10 真机：这条路径固定发 2.90.1，
+            // 六种键形状清一色回 -464「请使用最新版本产品」——那句话在字面上就指向版本号，
+            // 而我们已经两年没动过它。版本是这一轮唯一还没扫过的变量，先把它扫完再谈别的。
+            var failures = new List<string>();
+            foreach (string version in MiyousheQr.VersionLadder)
             {
-                string human = Explain(code);
-                return (false, "", human.Length > 0 ? human : $"续期失败（retcode {code}）：{Redact.Line(msg)}");
+                foreach (bool withDs in new[] { true, false })
+                {
+                    using HttpRequestMessage req = new(HttpMethod.Get,
+                        MiyousheEndpoints.Passport + "/auth/api/getCookieAccountInfoBySToken");
+                    req.Headers.TryAddWithoutValidation("Cookie", cookie);
+                    req.Headers.TryAddWithoutValidation("User-Agent", MiyousheHttp.UserAgent);
+                    if (withDs) req.Headers.TryAddWithoutValidation("DS", DsAccount());
+                    req.Headers.TryAddWithoutValidation("x-rpc-app_id", MiyousheQr.AppId);
+                    req.Headers.TryAddWithoutValidation("x-rpc-client_type", ClientType);
+                    req.Headers.TryAddWithoutValidation("x-rpc-app_version", version);
+                    req.Headers.TryAddWithoutValidation("x-rpc-sys_version", "12");
+                    req.Headers.TryAddWithoutValidation("x-rpc-channel", "miyousheluodi");
+                    req.Headers.TryAddWithoutValidation("x-rpc-platform", "android");
+                    req.Headers.TryAddWithoutValidation("x-rpc-device_name", "Xiaomi");
+                    req.Headers.TryAddWithoutValidation("x-rpc-device_model", "MI 8");
+                    req.Headers.TryAddWithoutValidation("x-rpc-device_id",
+                        DeviceIdOf(credential.Cookie.Length > 0 ? credential.Cookie : credential.Stoken));
+
+                    var (status, body) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
+                    if (status != HttpStatusCode.OK)
+                    {
+                        failures.Add($"v{version}{(withDs ? "+DS" : "")}→HTTP {(int)status}");
+                        continue;
+                    }
+
+                    var (code, msg, data) = Split(body);
+                    if (code != 0)
+                    {
+                        failures.Add($"v{version}{(withDs ? "+DS" : "")}→{code}（{Redact.Line(msg)}）");
+                        continue;
+                    }
+
+                    string fresh = data.ValueKind == JsonValueKind.Object
+                                   && data.TryGetProperty("cookie_token", out var v)
+                        ? v.GetString() ?? ""
+                        : "";
+                    if (fresh.Length == 0)
+                    {
+                        failures.Add($"v{version}{(withDs ? "+DS" : "")}→回包里没 cookie_token");
+                        continue;
+                    }
+
+                    return (true, fresh, "");
+                }
             }
 
-            string ct = data.ValueKind == JsonValueKind.Object
-                        && data.TryGetProperty("cookie_token", out var v)
-                ? v.GetString() ?? ""
+            // 全试完了，把每一档的回话连版本号一起交出去——只报最后一条会丢掉「哪一档变了」。
+            string all = string.Join("；", failures);
+            string head = failures.Count > 0 && failures[^1].Contains("-464", StringComparison.Ordinal)
+                ? "，服务端一律说「请使用最新版本产品」——要么客户端版本不被认，要么这个号还差一道手续"
                 : "";
-            return ct.Length > 0 ? (true, ct, "") : (false, "", "接口没给 cookie_token。");
+            return (false, "", "版本号 2.90.1～" + MiyousheQr.VersionLadder[^1]
+                + " 挨个试过，都没换成 cookie_token：" + all + head + "。");
         }
         catch (OperationCanceledException)
         {

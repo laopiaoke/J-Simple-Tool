@@ -179,8 +179,12 @@ public partial class MainWindow : Window
     /// </summary>
     private static Miyoushe.IMiyousheBackend PickMiyousheBackend()
     {
-        var installer = new Core.Plugins.PluginInstaller(Core.Plugins.PluginInstaller.DefaultRoot);
+        // 宿主那只手必须在这里交进去：以前只传了 root，插件装上之后 _host 是 null，
+        // 扫码拿到码也存不下凭证——「登录」会一路走到「登录好了但保险库里没有凭证」。
+        // 装与用是两件事，但这里要的是「用」。
         var broker = new Core.Plugins.HostCredentialBroker();
+        var installer = new Core.Plugins.PluginInstaller(
+            Core.Plugins.PluginInstaller.DefaultRoot, broker);
 
         Miyoushe.PluginMiyousheBackend? plugin =
             Miyoushe.PluginMiyousheBackend.TryCreate(installer, broker, out _);

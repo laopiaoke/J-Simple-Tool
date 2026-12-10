@@ -67,10 +67,12 @@ public static partial class MiyousheQr
         //
         // ① 键的形状：stoken/uid 走 query，Cookie 里带裸 mid（2026-12-09 真机对比出来的）。
         // ② 请求的身份：这个接口是「拿 App 签发的 stoken 去换网页 cookie」，
-        //    所以请求头必须自称是那个 App。实测（同日，对照实验）：空请求和垃圾 token
-        //    一律回 -100「登录状态失效」，只有塞真 stoken 才回 -464「请使用最新版本产品」——
-        //    说明服务端认出了 token，是身份头没给，不是键名不对。补头之前换六套拼法都是 -464，
-        //    所以拼法不再加，先把身份补齐。
+        //    所以请求头必须自称是那个 App。
+        //
+        // -464「请使用最新版本产品」在两处出现过：换 cookie 这个接口，以及（据社区反馈）客户端
+        // 身份不被认的时候。**用垃圾 token 做对照实验分不出是哪一个**——服务端先验 token，
+        // 假 token 一律 -100，永远走不到版本检查那一步（2026-12-10 实测：三种身份头两两一样）。
+        // 所以别拿「假 token 也回 -100」当「身份头没问题」的证据，那是个假阴性。
         var failures = new List<string>();
 
         // 两轮身份：先按 App 身份（原来那五套），再按网页身份（第六套起）。
@@ -79,7 +81,7 @@ public static partial class MiyousheQr
         // x-rpc-client_type=5、UA 是 miHoYoBBS/2.99.1 的浏览器串、带 Origin/Referer/X-Requested-With，
         // 而且**不带 DS**。我们前五套自称的是 App（client_type=2、okhttp UA），五套清一色 -464。
         // 所以第二轮的差别只在身份头，键形状沿用同一批，好让日志能区分「身份不对」和「键不对」。
-        foreach (var (name, cookie, query, web) in SwapPlan(src))
+        foreach (var (name, cookie, query, web, version, useDs) in SwapPlan(src))
         {
             try
             {
@@ -89,7 +91,7 @@ public static partial class MiyousheQr
                 if (cookie.Length > 0)
                     req.Headers.TryAddWithoutValidation("Cookie", cookie);
                 if (web) SwapHeadersWeb(req, src.DeviceId);
-                else SwapHeaders(req, src.DeviceId);
+                else SwapHeaders(req, src.DeviceId, version, useDs ? query : null);
 
                 var (status, text) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
                 if (status != HttpStatusCode.OK)
@@ -189,16 +191,51 @@ public static partial class MiyousheQr
     /// 不再把五种形状重放一遍——那只会让日志变长，不会多出信息。
     /// </para>
     /// </summary>
-    public static IEnumerable<(string Name, string Cookie, string Query, bool Web)> SwapPlan(ScannedCredential src)
+    public static IEnumerable<(string Name, string Cookie, string Query, bool Web, string Version, bool UseDs)> SwapPlan(
+        ScannedCredential src)
     {
+        // 第一轮：键形状 × 版本号阶梯。版本号是这一轮新加的变量——
+        // -464 的原文是「请使用最新版本产品」，而我们的 x-rpc-app_version 一直写着 2.90.1。
+        // 先只跑「query stoken+uid+Cookie 裸 mid」这一套（它最可能对），把版本从老到新扫一遍；
+        // 版本对了再谈别的形状，顺序反了会在错版本上把九种形状全试一遍，日志读不出结论。
+        foreach (string version in VersionLadder)
+            yield return ($"query 裸mid v{version}", QueryBare(src), QueryFor(src), false, version, false);
+
+        // 第二轮：同一套键 + 带 query 的 DS。签名覆盖 stoken/uid 两个参数，
+        // 有些接口不签名也能过、有些必须带，两轮都留证据。
+        foreach (string version in new[] { VersionLadder[^1], VersionLadder[^2] })
+            yield return ($"query 裸mid+DS v{version}", QueryBare(src), QueryFor(src), false, version, true);
+
+        // 第三轮：历史键形状（只跑最新版本号），留着当对照。
         foreach (var (name, cookie, query) in SwapCandidates(src))
-            yield return (name, cookie, query, false);
+            yield return (name, cookie, query, false, VersionLadder[^1], false);
 
         var bareWeb = new StringBuilder();
         bareWeb.Append("stoken=").Append(src.Stoken);
         if (src.Mid.Length > 0) bareWeb.Append("; mid=").Append(src.Mid);
         if (src.Stuid.Length > 0) bareWeb.Append("; stuid=").Append(src.Stuid);
-        yield return ("网页身份 裸键 stoken+mid+stuid", bareWeb.ToString(), "", true);
+        yield return ("网页身份 裸键 stoken+mid+stuid", bareWeb.ToString(), "", true, "2.99.1", false);
+    }
+
+    /// <summary>
+    /// 客户端的版本号阶梯，从旧到新。米游社对「版本太旧」的应答就是 -464
+    /// 「请使用最新版本产品」，所以版本是个必须扫过去的维度，不能一直钉在 2.90.1。
+    /// 最后一项是当前在用的最新号；真机哪一档能过，日志里会直接写出来。
+    /// </summary>
+    public static readonly string[] VersionLadder =
+    {
+        "2.90.1", "2.95.0", "2.99.1", "2.101.0", "2.105.0",
+    };
+
+    private static string QueryFor(ScannedCredential src) =>
+        "stoken=" + Uri.EscapeDataString(src.Stoken) + "&uid=" + Uri.EscapeDataString(src.Stuid);
+
+    private static string QueryBare(ScannedCredential src)
+    {
+        var sb = new StringBuilder();
+        sb.Append("stoken=").Append(src.Stoken);
+        if (src.Mid.Length > 0) sb.Append("; mid=").Append(src.Mid);
+        return sb.ToString();
     }
 
     /// <summary>
@@ -252,12 +289,12 @@ public static partial class MiyousheQr
     /// 缺 <c>x-rpc-app_id</c> 的时候服务端只把请求当「不认识的客户端」，回的是一句
     /// 「请使用最新版本产品」，与 token 有没有过期长得毫不相干。
     /// </summary>
-    private static void SwapHeaders(HttpRequestMessage req, string deviceId)
+    private static void SwapHeaders(HttpRequestMessage req, string deviceId, string version, string? dsQuery)
     {
         req.Headers.TryAddWithoutValidation("User-Agent", MiyousheHttp.UserAgent);
         req.Headers.TryAddWithoutValidation("x-rpc-app_id", AppId);
         req.Headers.TryAddWithoutValidation("x-rpc-client_type", "2");
-        req.Headers.TryAddWithoutValidation("x-rpc-app_version", MiyousheApi.AppVersion);
+        req.Headers.TryAddWithoutValidation("x-rpc-app_version", version);
         req.Headers.TryAddWithoutValidation("x-rpc-sys_version", "12");
         req.Headers.TryAddWithoutValidation("x-rpc-channel", "miyousheluodi");
         req.Headers.TryAddWithoutValidation("x-rpc-platform", "android");
@@ -265,6 +302,8 @@ public static partial class MiyousheQr
         req.Headers.TryAddWithoutValidation("x-rpc-device_model", "MI 8");
         if (deviceId.Length > 0)
             req.Headers.TryAddWithoutValidation("x-rpc-device_id", deviceId);
+        if (dsQuery != null)
+            req.Headers.TryAddWithoutValidation("DS", MiyousheApi.DsAccount(dsQuery));
     }
 
     /// <summary>
@@ -282,7 +321,11 @@ public static partial class MiyousheQr
         {
             -464 => src.NeedRealPerson
                 ? "，回包里 need_realperson 为真，这个号要先去 user.mihoyo.com 实名"
-                : "，服务端要更新的客户端身份或去 user.mihoyo.com 补手续",
+                // -464 原文是「请使用最新版本产品/链接以获得更佳体验，或前往 user.mihoyo.com 完成操作」。
+                // 两种情况都会被这句话挡住：客户端版本太旧，或者这个号还差一道手续（多半是实名）。
+                // 真机实测（2026-12-10，垃圾 token 三种身份头都回 -100）证明它不是「键不对」也不是
+                // 「头没给」，是服务端对这个号本身的要求——所以这里如实说，不引导用户反复重扫。
+                : "，服务端说「请使用最新版本产品」——客户端版本不被认，或这个号还差一道手续",
             -3503 => "，设备被风控（设备号与扫码时不一致会这样）",
             -100 => "，服务端不认这份 stoken",
             _ => "",

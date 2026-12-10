@@ -119,7 +119,35 @@ public sealed class MiyousheCredentialVaultTests : IDisposable
     [Fact]
     public void 空凭据不许写进容器()
     {
-        Assert.Throws<ArgumentException>(() => CredentialVault.Save(PathOf("e.secret"), Fake("")));
+        // 「空」从头到尾都不许写：cookie 空、stoken 空、uid 也空。
+        // 2026-12-10 起「有 stoken + uid 但没 cookie_token」是可签到的合法形态，见下一条。
+        Assert.Throws<ArgumentException>(() => CredentialVault.Save(PathOf("e.secret"), new MiyousheCredential()));
+    }
+
+    [Fact]
+    public void 只有stoken加uid的凭据也能写进容器并且能签()
+    {
+        // 2026-12-10 真机实测：换 cookie_token 十条路全 -464，但扫码回包带 stoken + uid，
+        // 拿它们拼 cookie 头可以直接签到。这条钉住「能签到 ≠ 必须有 cookie_token」。
+        string path = PathOf("g.secret");
+        var only = new MiyousheCredential
+        {
+            Stoken = "FAKE-STOKEN",
+            Stuid = "100000001",
+            At = DateTimeOffset.Now,
+        };
+
+        Assert.True(only.CanSign);
+        Assert.False(only.HasCookie);
+
+        CredentialVault.Save(path, only);
+
+        MiyousheCredential? back = CredentialVault.Load(path);
+        Assert.NotNull(back);
+        Assert.Equal("FAKE-STOKEN", back!.Stoken);
+        Assert.Equal("100000001", back.Stuid);
+        Assert.Equal("", back.Cookie);
+        Assert.True(back.CanSign);
     }
 
     [Fact]

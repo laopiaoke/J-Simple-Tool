@@ -26,6 +26,7 @@ internal sealed class MiyousheQrSession : LoginQrSession
     private readonly IPluginHostServices? _services;
     private Protocol.MiyousheQr.Session? _session;
     private Protocol.MiyousheQr.ScannedCredential? _scanned;
+    private string _fallbackNote = "";
     private bool _disposed;
 
     internal MiyousheQrSession(QrWindowHost host, IPluginHostServices? services)
@@ -146,36 +147,49 @@ internal sealed class MiyousheQrSession : LoginQrSession
 
             if (!ok || fresh.Length == 0)
             {
-                return new QrPollResult
+                // 换不到 cookie_token 不等于登录失败：手上已经有 stoken 与 uid，
+                // 拿它们拼 cookie 头一样能试签到。之前这里直接判 Failed，用户白扫一次码；
+                // 2026-12-10 实测十条换法全 -464 之后改成「存下来，直签试试」。
+                if (scanned.Stoken.Length == 0 || scanned.Stuid.Length == 0)
                 {
-                    State = QrLoginState.Failed,
-                    Message = "扫码成了，但换签到凭证没成：" + (why.Length > 0 ? why : "米游社没给 cookie_token。"),
+                    return new QrPollResult
+                    {
+                        State = QrLoginState.Failed,
+                        Message = "扫码成了，但换签到凭证没成，回包里也没有 stoken，签到用不了："
+                                  + (why.Length > 0 ? why : "米游社没给 cookie_token。"),
+                    };
+                }
+
+                _host.SetStatus?.Invoke("签到凭证没换到，先存 stoken。");
+                _fallbackNote = "换签到凭证没成（" + (why.Length > 0 ? why : "米游社没给 cookie_token。")
+                                + "），凭证已存，签到时会用 stoken 直签。";
+            }
+            else
+            {
+                scanned = new Protocol.MiyousheQr.ScannedCredential
+                {
+                    Stoken = scanned.Stoken,
+                    Stuid = scanned.Stuid,
+                    Mid = scanned.Mid,
+                    Nickname = scanned.Nickname,
+                    Cookie = Protocol.MiyousheApi.ReplaceCookieToken("", fresh),
+                    DeviceId = scanned.DeviceId,
+                    Diagnostic = scanned.Diagnostic,
                 };
             }
-
-            scanned = new Protocol.MiyousheQr.ScannedCredential
-            {
-                Stoken = scanned.Stoken,
-                Stuid = scanned.Stuid,
-                Mid = scanned.Mid,
-                Nickname = scanned.Nickname,
-                Cookie = Protocol.MiyousheApi.ReplaceCookieToken("", fresh),
-                DeviceId = scanned.DeviceId,
-                Diagnostic = scanned.Diagnostic,
-            };
         }
 
         // 凭证交给主程序保管。插件这边只留一个刚用完的局部变量，方法一退就没了。
         CredentialHandle handle = await SaveAsync(scanned, ct).ConfigureAwait(false);
 
-        _host.SetStatus?.Invoke("登录好了。");
+        _host.SetStatus?.Invoke(_fallbackNote.Length > 0 ? "登录好了，签到要用的凭证没换到。" : "登录好了。");
         _host.Close?.Invoke();
 
         return new QrPollResult
         {
             State = QrLoginState.Confirmed,
             Handle = handle,
-            Message = "登录好了。",
+            Message = _fallbackNote.Length > 0 ? _fallbackNote : "登录好了。",
         };
     }
 

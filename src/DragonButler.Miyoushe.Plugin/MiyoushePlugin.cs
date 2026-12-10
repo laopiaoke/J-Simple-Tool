@@ -90,7 +90,7 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
     public async Task<CheckinResult> CheckinAsync(CredentialHandle handle, CancellationToken ct)
     {
         MiyousheCredential? cred = await LoadAsync(handle, ct).ConfigureAwait(false);
-        if (cred == null || !cred.HasCookie)
+        if (cred == null || !cred.CanSign)
         {
             return new CheckinResult
             {
