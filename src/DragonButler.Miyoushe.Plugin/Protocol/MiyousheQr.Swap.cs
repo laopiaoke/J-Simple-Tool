@@ -303,7 +303,7 @@ public static partial class MiyousheQr
         if (deviceId.Length > 0)
             req.Headers.TryAddWithoutValidation("x-rpc-device_id", deviceId);
         if (dsQuery != null)
-            req.Headers.TryAddWithoutValidation("DS", MiyousheApi.DsAccount(dsQuery));
+            req.Headers.TryAddWithoutValidation("DS", MiyousheDs.DsAccount(dsQuery));
     }
 
     /// <summary>

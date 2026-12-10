@@ -23,94 +23,35 @@ namespace Miyoushe.Plugin.Protocol;
 /// </summary>
 public static class MiyousheApi
 {
-    /// <summary>账号类接口用的盐（web=true 那一路）。</summary>
-    public const string SaltApp = "LKsbRciURVKljyjuhSeobiyFngbAyjAh";
-
-    /// <summary>社区类接口用的盐（web=false 那一路）。签到走这个。</summary>
-    public const string SaltBbs = "t0qEgfub6cvueAPgR5m9aQWWVciEer7v";
-
-    /// <summary>客户端版本号。米游社按它判新旧，太旧会直接被挡。</summary>
-    public const string AppVersion = "2.90.1";
-
-    /// <summary>客户端类型：2 = 安卓 App。</summary>
-    public const string ClientType = "2";
-
-    /// <summary>一次签到覆盖的版块：崩3 / 原神 / 崩2 / 未定 / 大别野 / 星铁 / 绝区零。</summary>
-    public static readonly int[] DefaultGids = { 1, 2, 3, 4, 5, 6, 8 };
-
-    // ===== 签名与请求头 =====
-
-    /// <summary>
-    /// 算 DS。web=false 走社区那套（只有 salt/t/r），web=true 走账号那套（带 b/q）。
-    /// <c>r</c> 的取法两边也不一样：社区版是 6 位小写字母数字，账号版是 10 万到 20 万的整数。
-    /// </summary>
-    public static string Ds(bool web, string? query = null, string? body = null)
-    {
-        long t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        string salt = web ? SaltApp : SaltBbs;
-        string r = web
-            ? RandomNumberGenerator.GetInt32(100001, 200000).ToString(CultureInfo.InvariantCulture)
-            : RandomString(6);
-
-        string raw = web && body != null
-            ? $"salt={salt}&t={t}&r={r}&b={body}&q={query ?? ""}"
-            : $"salt={salt}&t={t}&r={r}";
-
-        return $"{t},{r},{Md5(raw)}";
-    }
-
-    /// <summary>
-    /// 账号那套 DS（<c>salt=LKsb…&amp;t=…&amp;r=…&amp;b=&amp;q=</c>）。
-    ///
-    /// <para>
-    /// <b>为什么单独一个方法</b>：<see cref="Ds"/> 的 web 分支要求传 body 才补 b/q，而换
-    /// cookie_token 是 GET、没有 body，套过去算出来的是社区那套形状，服务端不认，
-    /// 回的正是 -464「请使用最新版本产品」——看着像要升级客户端，其实是签名没对。
-    /// 账号接口的规矩是 b、q 两个键<b>必须出现、值可以是空串</b>。
-    /// </para>
-    /// </summary>
-    /// <param name="query">
-    /// 请求的 query 串（不带 <c>?</c>）。有 query 的 GET 必须把参数原样拼进签名，
-    /// 不然服务端算出来的是另一串哈希，等于没签名。传 null 就是空 q。
-    /// </param>
-    public static string DsAccount(string? query = null)
-    {
-        long t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        string r = RandomNumberGenerator.GetInt32(100001, 200000).ToString(CultureInfo.InvariantCulture);
-        return $"{t},{r},{Md5($"salt={SaltApp}&t={t}&r={r}&b=&q={query ?? ""}")}";
-    }
-
-    private static string RandomString(int len)
-    {
-        const string pool = "abcdefghijklmnopqrstuvwxyz0123456789";
-        var sb = new StringBuilder(len);
-        for (int i = 0; i < len; i++) sb.Append(pool[RandomNumberGenerator.GetInt32(pool.Length)]);
-        return sb.ToString();
-    }
-
-    private static string Md5(string s)
-    {
-        byte[] hash = MD5.HashData(Encoding.UTF8.GetBytes(s));
-        var sb = new StringBuilder(32);
-        foreach (byte b in hash) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
-        return sb.ToString();
-    }
 
     /// <summary>
     /// 把请求头装齐。缺一个都会被判成「不是官方客户端」，而失败的样子长得像登录过期。
     /// </summary>
-    private static HttpRequestMessage Request(string url, string? cookie, string? jsonBody, bool web = false)
+    /// <param name="deviceId">
+    /// 登录那一次的 device_id。签到与换 cookie 都必须复用它——
+    /// 换一个服务端就当另一台设备（403 / -464 / -3503）。空则退回按 cookie 算的稳定值。
+    /// </param>
+    private static HttpRequestMessage Request(
+        string url, string? cookie, string? jsonBody, bool web = false, string? deviceId = null)
     {
         var req = new HttpRequestMessage(jsonBody == null ? HttpMethod.Get : HttpMethod.Post, url);
 
-        req.Headers.TryAddWithoutValidation("DS", Ds(web));
-        req.Headers.TryAddWithoutValidation("x-rpc-app_version", AppVersion);
-        req.Headers.TryAddWithoutValidation("x-rpc-client_type", ClientType);
-        req.Headers.TryAddWithoutValidation("x-rpc-device_id", DeviceIdOf(cookie));
+        req.Headers.TryAddWithoutValidation("DS", MiyousheDs.Ds(web));
+        req.Headers.TryAddWithoutValidation("x-rpc-app_version", MiyousheDs.AppVersion);
+        req.Headers.TryAddWithoutValidation("x-rpc-client_type", MiyousheDs.ClientType);
+        req.Headers.TryAddWithoutValidation("x-rpc-device_id",
+            string.IsNullOrWhiteSpace(deviceId) ? DeviceIdOf(cookie) : deviceId.Trim());
         req.Headers.TryAddWithoutValidation("x-rpc-device_name", "Xiaomi MI 8");
         req.Headers.TryAddWithoutValidation("x-rpc-device_model", "MI 8");
         req.Headers.TryAddWithoutValidation("x-rpc-sys_version", "12");
         req.Headers.TryAddWithoutValidation("x-rpc-channel", "miyousheluodi");
+
+        // 2026-12-10 实测：不带 Origin / Referer 时，网关在 TLS 之后、业务逻辑之前直接回
+        // HTTP 403 "Forbidden"（纯文本 10 字节，body 里连 retcode 都没有）。加上这两个头，
+        // 同一个端点立刻变 200。缺了它们，403 长得像「凭证失效」，其实是 WAF 把请求当成
+        // 了非浏览器来源。**这两个头是入场券，不是可选装饰。**
+        req.Headers.TryAddWithoutValidation("Origin", MiyousheDs.Origin);
+        req.Headers.TryAddWithoutValidation("Referer", MiyousheDs.Origin + "/");
 
         if (!string.IsNullOrWhiteSpace(cookie))
             req.Headers.TryAddWithoutValidation("Cookie", cookie);
@@ -179,11 +120,12 @@ public static class MiyousheApi
     // ===== 四个动作 =====
 
     /// <summary>当前登录的是谁。失败返回 null——查不到名字不影响签到。</summary>
-    public static async Task<string?> NicknameAsync(string cookie, CancellationToken token)
+    public static async Task<string?> NicknameAsync(string cookie, CancellationToken token, string? deviceId = null)
     {
         try
         {
-            using HttpRequestMessage req = Request(MiyousheEndpoints.Bbs + "/apihub/api/getUserInfo", cookie, null);
+            using HttpRequestMessage req =
+                Request(MiyousheEndpoints.Bbs + "/apihub/api/getUserInfo", cookie, null, deviceId: deviceId);
             var (status, body) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
             if (status != HttpStatusCode.OK) return null;
 
@@ -203,12 +145,13 @@ public static class MiyousheApi
 
     /// <summary>签到。一次带全 gids 比一个个签稳——米游社自己的一键签到就是这么干的。</summary>
     public static async Task<(bool Ok, string Message, int Coin)> SignInAsync(
-        string cookie, IReadOnlyList<int> gids, CancellationToken token)
+        string cookie, IReadOnlyList<int> gids, CancellationToken token, string? deviceId = null)
     {
         string body = "{\"gids\":" + JsonSerializer.Serialize(gids) + "}";
         try
         {
-            using HttpRequestMessage req = Request(MiyousheEndpoints.Bbs + "/apihub/app/api/signIn", cookie, body);
+            using HttpRequestMessage req =
+                Request(MiyousheEndpoints.Bbs + "/apihub/app/api/signIn", cookie, body, deviceId: deviceId);
             var (status, text) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
 
             if (status != HttpStatusCode.OK)
@@ -256,14 +199,26 @@ public static class MiyousheApi
     /// 用 stoken 换一份新的 cookie_token。这是「登录一次就能长期用」的关键：
     /// cookie 过期了 stoken 还在，就不用再打扰用户扫码。
     /// </summary>
+    /// <param name="deviceId">
+    /// 扫码那一次的 device_id。**换 cookie 必须复用同一个**：换一个服务端就当成另一台设备，
+    /// 回 -464 / -3503，人看着像「版本太旧」，其实是设备对不上（2026-12-10 分出来的）。
+    /// 传空则退回按 cookie/stoken 算出来的稳定值。
+    /// </param>
     public static async Task<(bool Ok, string CookieToken, string Message)> RefreshCookieTokenAsync(
-        MiyousheCredential credential, CancellationToken token)
+        MiyousheCredential credential, CancellationToken token, string? deviceId = null)
     {
         ArgumentNullException.ThrowIfNull(credential);
 
         if (!credential.CanRefresh) return (false, "", "没有 stoken，没法自动续期。");
         if (credential.Stoken.StartsWith("v2_", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(credential.Mid))
             return (false, "", "stoken 是 v2_ 开头的，必须同时有 mid 才能续期——重新登录一次就好。");
+
+        // 优先级：当次扫码会话的 device_id → 凭证里记的那个 → 按 cookie/stoken 算的稳定值。
+        string device = !string.IsNullOrWhiteSpace(deviceId)
+            ? deviceId.Trim()
+            : !string.IsNullOrWhiteSpace(credential.DeviceId)
+                ? credential.DeviceId.Trim()
+                : DeviceIdOf(credential.Cookie.Length > 0 ? credential.Cookie : credential.Stoken);
 
         try
         {
@@ -287,17 +242,19 @@ public static class MiyousheApi
                         MiyousheEndpoints.Passport + "/auth/api/getCookieAccountInfoBySToken");
                     req.Headers.TryAddWithoutValidation("Cookie", cookie);
                     req.Headers.TryAddWithoutValidation("User-Agent", MiyousheHttp.UserAgent);
-                    if (withDs) req.Headers.TryAddWithoutValidation("DS", DsAccount());
+                    if (withDs) req.Headers.TryAddWithoutValidation("DS", MiyousheDs.DsAccount());
                     req.Headers.TryAddWithoutValidation("x-rpc-app_id", MiyousheQr.AppId);
-                    req.Headers.TryAddWithoutValidation("x-rpc-client_type", ClientType);
+                    req.Headers.TryAddWithoutValidation("x-rpc-client_type", MiyousheDs.ClientType);
                     req.Headers.TryAddWithoutValidation("x-rpc-app_version", version);
                     req.Headers.TryAddWithoutValidation("x-rpc-sys_version", "12");
                     req.Headers.TryAddWithoutValidation("x-rpc-channel", "miyousheluodi");
                     req.Headers.TryAddWithoutValidation("x-rpc-platform", "android");
                     req.Headers.TryAddWithoutValidation("x-rpc-device_name", "Xiaomi");
                     req.Headers.TryAddWithoutValidation("x-rpc-device_model", "MI 8");
-                    req.Headers.TryAddWithoutValidation("x-rpc-device_id",
-                        DeviceIdOf(credential.Cookie.Length > 0 ? credential.Cookie : credential.Stoken));
+                    req.Headers.TryAddWithoutValidation("x-rpc-device_id", device);
+
+                    req.Headers.TryAddWithoutValidation("Origin", MiyousheDs.Origin);
+                    req.Headers.TryAddWithoutValidation("Referer", MiyousheDs.Origin + "/");
 
                     var (status, body) = await MiyousheHttp.SendAsync(req, token).ConfigureAwait(false);
                     if (status != HttpStatusCode.OK)

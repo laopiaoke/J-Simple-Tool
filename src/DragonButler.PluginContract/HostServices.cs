@@ -29,6 +29,12 @@ public sealed record MiyousheCredentialEnvelope
     /// <summary>米游社的 mid（bbs uid）。</summary>
     public string Mid { get; init; } = "";
 
+    /// <summary>
+    /// 扫码那一次的 device_id。**签到与换 cookie 都必须带同一个**：
+    /// 换一个服务端就当成另一台设备，回 403 / -464 / -3503，人看着像「凭证失效」。
+    /// </summary>
+    public string DeviceId { get; init; } = "";
+
     /// <summary>展示名。可能是空串——查不到昵称不影响签到。</summary>
     public string Nickname { get; init; } = "";
 

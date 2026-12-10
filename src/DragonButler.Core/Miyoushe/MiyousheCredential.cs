@@ -40,6 +40,14 @@ public sealed class MiyousheCredential
     [JsonPropertyName("nickname")]
     public string Nickname { get; set; } = "";
 
+    /// <summary>
+    /// 登录那一次的 device_id。**签到与续期都必须带同一个**——
+    /// 2026-12-10 实测：只有 stoken 时按 cookie 算出来的 device_id 会退化成固定串，
+    /// 与扫码那台设备对不上，签到直接 403。空串表示这份老凭据没记过，退回按 cookie 算。
+    /// </summary>
+    [JsonPropertyName("deviceId")]
+    public string DeviceId { get; set; } = "";
+
     /// <summary>登录成功的时刻。报告里只用它说「几时登的」，不含任何凭证。</summary>
     [JsonPropertyName("at")]
     public DateTimeOffset At { get; set; }

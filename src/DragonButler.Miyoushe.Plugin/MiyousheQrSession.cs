@@ -139,11 +139,14 @@ internal sealed class MiyousheQrSession : LoginQrSession
                 Stuid = scanned.Stuid,
                 Mid = scanned.Mid,
                 Nickname = scanned.Nickname,
+                DeviceId = scanned.DeviceId,
                 At = DateTimeOffset.Now,
             };
 
+            // 必须带上扫码那一次的 device_id：换一个服务端就把请求当成另一台设备（-464 / -3503）。
             (bool ok, string fresh, string why) =
-                await Protocol.MiyousheApi.RefreshCookieTokenAsync(credential, ct).ConfigureAwait(false);
+                await Protocol.MiyousheApi.RefreshCookieTokenAsync(credential, ct, _session?.DeviceId)
+                    .ConfigureAwait(false);
 
             if (!ok || fresh.Length == 0)
             {
@@ -215,6 +218,7 @@ internal sealed class MiyousheQrSession : LoginQrSession
             Stuid = scanned.Stuid,
             Mid = scanned.Mid,
             Nickname = scanned.Nickname,
+            DeviceId = scanned.DeviceId,
             SavedAt = DateTimeOffset.Now,
         };
 

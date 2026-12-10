@@ -43,7 +43,9 @@ public static class MiyousheSignService
         // 十条换法一律 -464，续一次要白等十轮请求，签到还等着；直接拿 stoken 去试更快。
         if (cred.CanRefresh && cred.HasCookie)
         {
-            var (ok, fresh, why) = await MiyousheApi.RefreshCookieTokenAsync(cred, token).ConfigureAwait(false);
+            var (ok, fresh, why) = await MiyousheApi
+                .RefreshCookieTokenAsync(cred, token, cred.DeviceId)
+                .ConfigureAwait(false);
             if (ok && fresh.Length > 0)
             {
                 cred.Cookie = MiyousheApi.ReplaceCookieToken(cred.Cookie, fresh);
@@ -63,7 +65,9 @@ public static class MiyousheSignService
         string nickname = cred.Nickname;
         if (nickname.Length == 0)
         {
-            string? looked = await MiyousheApi.NicknameAsync(cookie, token).ConfigureAwait(false);
+            string? looked = await MiyousheApi
+                .NicknameAsync(cookie, token, cred.DeviceId)
+                .ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(looked))
             {
                 nickname = looked.Trim();
@@ -74,7 +78,7 @@ public static class MiyousheSignService
 
         // 步骤 4：签到。
         var (signOk, message, coin) = await MiyousheApi.SignInAsync(
-            cookie, MiyousheApi.DefaultGids, token).ConfigureAwait(false);
+            cookie, MiyousheDs.DefaultGids, token, cred.DeviceId).ConfigureAwait(false);
 
         return new SignOutcome
         {
