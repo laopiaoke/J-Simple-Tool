@@ -375,6 +375,11 @@ git push origin main
   - **改 hosts 只用 `ReadAllText` + 正则替换 + `WriteAllText`**，别用 `Set-Content`（会重排/丢行），改完 `Select-String -Path $h -Pattern 'github'` 回读确认只有一行。
   - **SSH 这条路在本机不通**：`ssh.github.com:443`（`20.205.243.160`）能连，但 `~/.ssh` 里只有 `known_hosts`、没有私钥，`Permission denied (publickey)`。走 HTTPS + `gh auth token` 是唯一路径，别为了绕 hosts 去折腾 SSH。
   - `api.github.com` / `codeload.github.com` / `github-cloud.githubusercontent.com` 不受 `github.com` 那一行影响，push 挂了先单独验这几个，能分清是「hosts 的锅」还是「整体断网」。
+  - **两套机制抢 hosts（2026-12-10 登记）**：本机 GitHub 连接**二选一**，同时存在会互相打架。
+    ① **Steam++ 加速可用时，hosts 归它管**——它会把 `github.com` 连同 29 个 `*.githubusercontent.com` / `github.io` / `api.github.com` 全部写成 `127.0.0.1`，再由 `Steam++.Accelerator` 在 443 上接管转发。这是它的正常工作方式，**不是篡改，不要手工覆盖**。看到满屏 `127.0.0.1 ...github...` 就该判定「当前由加速器接管」，别去删。
+    ② **加速器不可用时才走上面那七条手工钉 IP**：`ReadAllText` + 正则替换 + `WriteAllText`，只留一行 `<IP> github.com`。
+    **两套并存的判据**：`git push` 失败时先看 `Get-NetTCPConnection -State Listen -LocalPort 443` —— 有 `Steam++.Accelerator` 在听就是 ①，此时重探 IP 毫无意义，要么等它恢复、要么先退出加速器再走 ②；没有监听才是 ②，按「连续三次 000 才换 IP」处理。
+    2026-12-10 16:00 就撞过一次：hosts 被加速器写成 29 行 `127.0.0.1`，同时 `140.82.112.3` 那行还以 `#22` 注释留在文件尾，看起来像「有人手工改坏了」，实际是两套机制叠加。清理时先把原文件备份到 `%TEMP%\hosts.bak.*` 再动手。
 - **改完 .ps1 先确认 BOM 还在**：apply_patch / edit 会把带 BOM 的脚本写成无 BOM，PS 5.1 随后按 GBK 读，整份脚本按语法错误炸掉（报的是「意外的标记」而不是编码问题，很容易误判成改坏了代码）。本机只有 PS 5.1，没有 pwsh 7 兜底。改完用解析器验一次：`[void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts\x.ps1), [ref]$null, [ref]$err)`，`$err.Count` 必须是 0。`scripts/` 下 `capture-ui01.ps1` / `capture-ui01-narrow.ps1` / `capture-dpi-matrix.ps1` / `capture-resolution-matrix.ps1` / `e1r-merge-self-check.ps1` 五个存量文件就是无 BOM 且带中文的，在这台机器上直接跑必炸（解析错误 13/2/20/23/1 条），要跑先补 BOM。
 - **-f 里点中文属性名会静默出空**：'{0}' -f $r.请求 在 PS 5.1 下解析成空值，导出的表格整列空白，而屏幕上明明打印了值。构造哈希表时就把键写全（请求 = $want），别指望后面按中文名取。
 - **收到「tidy / 整理 / 收拾」这类动词，先跑 `git status` + 扫目录再开口**。空转是这个仓库出现过的真实故障（连发三次「tidy一下」零工具调用），不是形容词。

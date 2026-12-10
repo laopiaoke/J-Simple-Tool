@@ -188,6 +188,94 @@ DPI 四档对照：[`docs/proto/dpi-b1/b1-dpi-matrix.md`](../proto/dpi-b1/b1-dpi
 **下一步不在签名层，在「拿一份签到端认的 cookie」这件事上**，等用户拍板方向（换 token 端点 / web 侧 `passport` 流程 / 手工导入 cookie）。
 
 ---
+## 4.3 实验 A：换 passport 端点（2026-12-10 16:08，已跑，结论：stoken 真失效）
+
+### 4.3.1 为什么做这一个实验
+
+调研报告（`docs/plans/mihoyo-token-exchange-research.md`）把「-464 请使用最新版本产品」的候选成因收成三条：
+端点族选错、盐与版本号不配套、web 侧流程。三条里**换端点成本最低、信息增益最大**，
+而且两个互相独立的 MIT 参考实现（`bcmdy/mihoyo-bbs-tools-rs`、`Womsxd/MihoyoBBSTools`）
+用的是同一族端点，不是巧合。所以先跑 A，只动这一个变量。
+
+### 4.3.2 改了什么（只在插件侧副本，Core 未动）
+
+新增 `src/DragonButler.Miyoushe.Plugin/Protocol/MiyoushePassportExchange.cs`。
+`src/DragonButler.Core/Miyoushe/` 一行未改——那 15 个文件是迁移来源，只许删不许增。
+
+| 维度 | 老实现 `MiyousheApi.RefreshCookieTokenAsync` | 实验 A `MiyoushePassportExchange` |
+| --- | --- | --- |
+| 端点 | `GET api-takumi.mihoyo.com/auth/api/getCookieAccountInfoBySToken` | `POST passport-api.mihoyo.com/account/ma-cn-session/app/exchange` |
+| 传参 | Cookie 头 + query 里 stoken/uid | 紧凑 JSON body：`{"dst_token_type":4,"src_token":{"token":"…","token_type":1},"mid":"…"}` |
+| 盐 | `SaltApp` = `LKsbRciURVKljyjuhSeobiyFngbAyjAh` | `PassportSalt` = `JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS` |
+| `r` 形态 | `RandomNumberGenerator.GetInt32(100001, 200000)` 整数 | `StringNonce(6)` 六位小写字母数字**字符串** |
+| 签名串 | `salt=…&t=…&r=…&b=&q=` | `salt=…&t=…&r=…&b=<body>&q=`（body 进签名） |
+| 版本号 | 阶梯 2.90.1→2.105.0 全扫 | 只打一次，钉 `2.117.0` |
+| 请求次数 | 5 版本 × 2（带/不带 DS）= 10 次 | **1 次** |
+
+白名单同步加一条：`MiyousheEndpoints.PassportApp = "https://passport-api.mihoyo.com"`，
+进 `Allowed` 数组。这是实验的前提——`MiyousheHttp` 在发出去之前拿白名单做前缀比对，
+不加这里请求根本不会离开这台机器。
+
+连通性先单独验过（2026-12-10 16:06:58，`curl --max-time 12`）：
+`passport-api.mihoyo.com` 404 / 0.353 s、`api-takumi.mihoyo.com` 404 / 0.378 s、
+`passport-api.miyoushe.com` 404 / 0.344 s——三个都通，404 是根路径没路由，不是被墙。
+
+### 4.3.3 结果（探针 `out/expA/`，只打一次）
+
+```
+vault      = C:\Users\Administrator\AppData\Local\DragonButler\v2\miyoushe.secret
+stoken_len = 156
+stoken_v2  = True
+mid_len    = 14
+stuid_len  = 9
+device_len = 36
+
+== 打一次 passport /account/ma-cn-session/app/exchange ==
+HTTP     = 200
+retcode  = -100
+message  = 登录状态失效，请重新登录
+got_token= False（长度 0，值不打印）
+```
+
+探针退出码 1（没换成）。响应里的 token 字段一个都没读、没打印；`cookie_token` 与 stoken 值全程未出现在输出里。
+
+### 4.3.4 判读
+
+按调研报告定的判读表：
+
+| retcode | 含义 | 本次 |
+| --- | --- | --- |
+| `0` | 端点族就是根因，结案 | 否 |
+| `-100` / `-3260` | stoken 真失效 | **是（-100）** |
+| `-464` | 端点不是根因，进实验 B | 否 |
+
+**结论：`-100 登录状态失效`，stoken 本身已经死了。** 两个参考实现对这个码的处理完全一致——
+`-100` / `-3260` 是失效码，不在「需要重试 / 换版本 / 换盐」的范畴里。
+这条结论同时解释了此前的一批现象：
+
+- 老路 `getCookieAccountInfoBySToken` 回 `-464` 而不是 `-100`，是因为**老路在验 token 之前先验客户端身份与版本**，
+  身份不被认就回「请使用最新版本产品」，走不到「token 是否有效」那一步；新路 passport 端点先验 token，
+  于是同一个死 stoken 在这里如实报了 `-100`。**这不是矛盾，是两条路检查顺序不同。**
+  这条也回过头解释了 4.2.3 里那个「假阴性」：拿垃圾 token 做对照分不出问题在哪一层。
+- 实验 B（换盐 + 钉版本）与实验 C（web 侧）**都不必再做**——它们能改变的只有「身份被不被认」，
+  改变不了「这个 stoken 已经不认了」。
+
+### 4.3.5 停在这里，没有做的事
+
+按纪律第 d 条，看到 `-100` 就停：**没有进实验 B**，没有为了「再确认一次」换盐重打，
+没有拿同一份 stoken 多试几轮。要把凭证救回来只能重新扫码（`BeginQrLogin` 接线正是下一步），
+或者手工导入一份浏览器里现成的 cookie（路线 3）。
+
+### 4.3.6 留下什么
+
+- `MiyoushePassportExchange.cs` 留在插件侧，它是**能正确说话**的那个实现：同一份 stoken 交过去，
+  服务端会如实回「失效」还是「换到了」。`BeginQrLogin` 接线完成后，扫码拿到的新 stoken
+  应当直接走它换 cookie_token，而不是回到老路。
+- `MiyousheEndpoints.PassportApp` 与白名单条目保留。
+- 探针 `out/expA/` 不进仓库（`out/` 被 `.gitignore` 忽略）。
+
+---
+
 ## 五、三选一
 
 - **返工**：指出哪一条不对，我按原顺序重做。

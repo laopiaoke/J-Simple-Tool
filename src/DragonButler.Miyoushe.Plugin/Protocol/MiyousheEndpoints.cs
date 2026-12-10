@@ -30,6 +30,12 @@ public static class MiyousheEndpoints
     /// <summary>扫码登录用的通行证（App 端 app_id 专用）。</summary>
     public const string QrPassport = "https://passport-api.miyoushe.com";
 
+    /// <summary>
+    /// 通行证第二族：stoken 换 cookie_token 的 <c>/account/ma-cn-session/app/exchange</c> 在这里
+    /// （2026-12-10 加，实验 A）。和 <see cref="Passport"/> 不是同一台机器，域名也不同。
+    /// </summary>
+    public const string PassportApp = "https://passport-api.mihoyo.com";
+
     /// <summary>允许外连的全部前缀。别往这里加「将来可能用到」的域名。</summary>
     public static readonly string[] Allowed =
     {
@@ -37,6 +43,7 @@ public static class MiyousheEndpoints
         BbsBrand,
         Passport,
         QrPassport,
+        PassportApp,
     };
 
     /// <summary>

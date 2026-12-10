@@ -98,6 +98,12 @@ public static class MiyousheDs
         return sb.ToString();
     }
 
+    /// <summary>
+    /// 小写十六进制 MD5。给 passport 那套签名用（<see cref="MiyoushePassportExchange"/>）——
+    /// 两个类用的是同一个摘要，没必要各自实现一份，重复实现迟早会有一边改错。
+    /// </summary>
+    public static string Md5Of(string s) => Md5(s);
+
     private static string Md5(string s)
     {
         byte[] hash = MD5.HashData(Encoding.UTF8.GetBytes(s));

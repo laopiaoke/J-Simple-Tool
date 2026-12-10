@@ -182,6 +182,11 @@ public sealed class MiyousheEndpointsTests
     public void 白名单外的地址拦下(string? url)
         => Assert.False(MiyousheEndpoints.IsAllowed(url));
 
+    /// <summary>
+    /// Core 侧是**迁移来源，只许删不许增**（架构红线）：实验 A 新增的
+    /// <c>passport-api.mihoyo.com</c> 只加在插件侧那份白名单里，这里仍然是四个。
+    /// 那条数字断言在插件测试工程里（<c>PassportExchangeTests</c>）。
+    /// </summary>
     [Fact]
     public void 白名单只有四个域名()
         => Assert.Equal(4, MiyousheEndpoints.Allowed.Length);
