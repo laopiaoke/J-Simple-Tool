@@ -299,6 +299,18 @@ public sealed class PluginInstallerTests : IDisposable
         Assert.Empty(NewInstaller().ListInstalled());
     }
 
+    /// <summary>
+    /// 点开头的内部目录（下载暂存 <c>.downloads</c>）不该被当成插件。
+    /// 真机踩过：装完之后界面上多出一行「.downloads　装上了但用不了：目录里没有 zip 包」。
+    /// </summary>
+    [Fact]
+    public void 下载暂存目录不被当成插件()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".downloads", "miyoushe-0.1.0"));
+
+        Assert.Empty(NewInstaller().ListInstalled());
+    }
+
     // ───────────────────── 辅助 ─────────────────────
 
     /// <summary>在临时目录里造一个包（只有 zip，不带哈希与签名），返回字节并把路径抛出来。</summary>
