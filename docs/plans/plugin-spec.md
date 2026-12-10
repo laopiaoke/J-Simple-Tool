@@ -3,7 +3,7 @@
 > 目的：让想写插件的人只看这一份就能写出来，不用读主程序源码。
 > **当前状态：能发也能装。** 加载器与三条闸门在 `src/DragonButler.Core/Plugins/`；
 > 打包与签名工具在 `tools/PluginSigner/`（不进 solution，发布方手上的钳子）；
-> 发布私钥在仓库外的 `%USERPROFILE%\.dragon\plugin-release-seed.hex`。
+> 发布私钥在仓库外的一处本机安全位置（路径不写进本仓库，见维护方本地文档）。
 > 米游社插件 `plugin-miyoushe-0.1.0.zip` 已用这把钥匙签出来并真装过一次。
 
 ---
@@ -282,7 +282,7 @@ public sealed class MiyoushePlugin : IMiyoushePlugin
 
 ```powershell
 # 第一次（或换钥匙时）造一对发布密钥。种子写到仓库外，路径不在仓里就对了。
-dotnet run --project tools/PluginSigner -- newkey --out "$env:USERPROFILE\.dragon\plugin-release-seed.hex"
+dotnet run --project tools/PluginSigner -- newkey --out "$env:USERPROFILE\.<安全目录>\plugin-release-seed.hex"
 # 把打印出来的公钥填进 src/DragonButler.Core/Plugins/PluginGate.cs 的 BuiltInPublicKeyHex
 # （换公钥等于换代：老包全部失效，只在没有钥匙的时候做一次）
 
@@ -290,7 +290,7 @@ dotnet run --project tools/PluginSigner -- newkey --out "$env:USERPROFILE\.drago
 dotnet run --project tools/PluginSigner -- pack `
     --build src\DragonButler.Miyoushe.Plugin\bin\Release\net8.0 `
     --name miyoushe --version 0.1.0 `
-    --seed-file "$env:USERPROFILE\.dragon\plugin-release-seed.hex"
+    --seed-file "$env:USERPROFILE\.<安全目录>\plugin-release-seed.hex"
 
 # 验一个已经打好的包
 dotnet run --project tools/PluginSigner -- verify out\plugin-miyoushe-0.1.0.zip
@@ -360,7 +360,7 @@ dotnet run --project tools/PluginSigner -- install out\plugin-miyoushe-0.1.0.zip
 | 成功路径 | 已覆盖 | `PluginInstallerTests.用对的私钥签的包能装上并且能列出来`——临时密钥签、临时密钥验，验签走同一份 `Ed25519`，装完去 `ListInstalled()` 找那一行 |
 | 打包签名工具 | 已落 | `tools/PluginSigner/`：`newkey` / `pack` / `verify` / `install` / `key` 五个命令；`pack` 打完自验，公钥对不上直接返回 4 |
 | 主界面入口 | 已接 | `src/DragonButler.App/MainWindow.xaml.cs:206` `Plugins.PluginPanel.Build(...)`；界面元素 `Plugin_InstallButton` / `Plugin_OpenFolderButton` / `Plugin_RowTitle_<name>` 实测可见 |
-| 发布私钥 | 仓库外 | `%USERPROFILE%\.dragon\plugin-release-seed.hex`；`PluginGate.BuiltInPublicKeyHex` 已换成为这把钥匙对应的公钥 |
+| 发布私钥 | 仓库外 | 本机安全位置（路径不入仓库）；`PluginGate.BuiltInPublicKeyHex` 已换成为这把钥匙对应的公钥 |
 | 米游社插件本体 | 已落 | `src/DragonButler.Miyoushe.Plugin/`，产物 `plugin-miyoushe-0.1.0.zip`（36,704 B），真装进 `%LocalAppData%\DragonButler\v2\plugins\miyoushe` 并被主程序认出 |
 
 ### 装成功那一次的实际输出

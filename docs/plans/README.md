@@ -19,3 +19,4 @@
 | [`note-file-review-digest.md`](note-file-review-digest.md) | 上一段长会话（v1.41 → v2 U1-补，48 轮）的整理稿：时间线、实测数字与踩过的坑 |
 | [`v2-p1-miyoushe-plugin-intake.md`](v2-p1-miyoushe-plugin-intake.md) | 第三方米游社插件（MihoyoBBSTools）勘察报告：规模、安全审查（第三方打码 / 日志明文凭证 / MIT）、与仓库已有 2164 行 C# 的重合度、接入方式对比与拍板项 |
 | [`v2-p1-miyoushe-plugin-appendix.md`](v2-p1-miyoushe-plugin-appendix.md) | 上文的配套附录：8 项修缮清单（含补丁全文）、19.5 h 工作量分解、证据索引与可重跑命令 |
+| [`miyoushe-core-removal.md`](miyoushe-core-removal.md) | Core 侧米游社协议副本摘除计划：逐文件处置、测试迁移去向、归零判据与真机验证；**计划，未开工** |
