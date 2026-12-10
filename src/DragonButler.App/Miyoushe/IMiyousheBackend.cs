@@ -30,3 +30,20 @@ internal interface IMiyousheBackend
     /// <summary>签一次。凭证问题（没登录、过期）通过 <see cref="SignOutcome.NeedLogin"/> 表达，不抛。</summary>
     Task<SignOutcome> SignInAsync(CancellationToken ct);
 }
+
+/// <summary>
+/// 「扫码这件事交给它」的接口。<b>只有插件实现</b>。
+///
+/// <para>
+/// 为什么不并进 <see cref="IMiyousheBackend"/>：直连那条路的扫码是窗口自己干的
+/// （窗里直接调 Core 的 <c>MiyousheQr</c>），没有一个「后台」可言。并进主接口就得
+/// 让直连实现一个只会抛 <c>NotSupportedException</c> 的方法——那等于用接口形状
+/// 撒谎。分开之后，能不能扫码是一眼可见的 <c>is</c> 判断。
+/// </para>
+/// </summary>
+internal interface IQrLoginSource
+{
+    /// <summary>向插件要一张码。同步返回，调用方拿着会话自己轮询。</summary>
+    DragonButler.PluginContract.LoginQrSession BeginQrLogin(
+        DragonButler.PluginContract.QrWindowHost host);
+}

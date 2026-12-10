@@ -215,7 +215,13 @@ internal static class MiyoushePanel
                 string who = string.IsNullOrWhiteSpace(cred.Nickname)
                     ? (string.IsNullOrWhiteSpace(status.Nickname) ? "已登录" : status.Nickname)
                     : cred.Nickname;
-                accountLine.Text = who + (cred.CanRefresh ? "　（到期会自动续）" : "　（只能用到这次凭证过期）");
+
+                // 只有 stoken 没有 cookie_token 时，「到期会自动续」是假话：
+                // 续期接口对这个号一律回 -464（2026-12-10 十条换法实测），
+                // 直签又被 403 挡回。界面必须照实说，不然用户会以为它自己会好。
+                accountLine.Text = who + (cred.HasCookie
+                    ? (cred.CanRefresh ? "　（到期会自动续）" : "　（只能用到这次凭证过期）")
+                    : "　（缺签到凭证）");
                 accountLine.Foreground = Good;
 
                 string last = status.DescribeLast();
@@ -229,7 +235,7 @@ internal static class MiyoushePanel
                 // 「它到底还会不会动」——只说「已登录」等于把这个问题留给用户猜。
                 nextLine.Text = busy
                     ? "正在签…"
-                    : MiyousheDaily.Describe(status, cred.HasCookie, DateTimeOffset.Now);
+                    : MiyousheDaily.Describe(status, cred.CanSign, DateTimeOffset.Now);
             }
 
             // 执行者手上那句（比如「连不上」）比状态文件里的更新——状态文件是上一轮写的。
@@ -239,9 +245,24 @@ internal static class MiyoushePanel
         }
 
         // ===== 登录 =====
+        //
+        // 两条路，按下面跑的是谁来定，不由界面猜：
+        //   · 装了插件 → 扫码协议在插件里（IQrLoginSource），主程序只画窗、只轮询；
+        //   · 没装插件 → 主程序里那份迁移期的直连代码（MiyousheLoginWindow）。
+        //
+        // 用户看到的是同一个按钮、同一句话，因为「谁在签」已经是界面上的另一行
+        // （Miyoushe_SourceLine）。把这件事藏起来才是错的。
         login.Click += (_, _) =>
         {
             var owner = Window.GetWindow(host);
+            bool fromPlugin = runner.Backend is IQrLoginSource;
+
+            if (fromPlugin)
+            {
+                AcceptPluginLogin(owner);
+                return;
+            }
+
             MiyousheLoginWindow.LoginResult result = MiyousheLoginWindow.Show(owner);
 
             if (result.Ok)
@@ -258,27 +279,75 @@ internal static class MiyoushePanel
                     return;
                 }
 
-                ShellSettings settings = store.Load();
-                MiyousheStatus status = settings.Miyoushe;
-                status.Enabled = true;
-                if (!string.IsNullOrWhiteSpace(result.Credential!.Nickname))
-                    status.Nickname = result.Credential.Nickname;
-                status.LastResult = "登录好了。";
-                status.LastOk = true;
-                status.LastAt = DateTimeOffset.Now;
-                store.Save(settings);
-
+                RecordLogin(result.Credential!.Nickname);
                 state.Text = "登录好了。点「现在签一次」可以先跑一遍。";
                 state.Foreground = Secondary;
             }
             else
             {
-                state.Text = result.Reason.Length > 0 ? result.Reason : "这次没登上。";
-                state.Foreground = result.TimedOut ? Warn : Secondary;
+                RecordLoginProblem(result.Reason.Length > 0 ? result.Reason : "这次没登上。");
             }
 
             Repaint();
         };
+
+        // 「登录好了」这件事两条路说法一样：开自动签到、记昵称、记时刻。
+        // 抽出来是因为插件那条路上没有 MiyousheCredential 可传——凭证在插件
+        // 交回句柄时就已经由主程序写进保险库了，这里只剩状态要记。
+        void RecordLogin(string nickname)
+        {
+            ShellSettings settings = store.Load();
+            MiyousheStatus status = settings.Miyoushe;
+            status.Enabled = true;
+            if (!string.IsNullOrWhiteSpace(nickname)) status.Nickname = nickname;
+            status.LastResult = "登录好了。";
+            status.LastOk = true;
+            status.LastAt = DateTimeOffset.Now;
+            store.Save(settings);
+        }
+
+        // 没登上也要落盘。这条以前是直接写 state.Text 然后 Repaint()——
+        // Repaint 从 status.LastResult 重画，刚写的那句当场被空串盖掉，
+        // 用户看到的是「点了按钮什么都没发生」。失败原因必须走同一份状态。
+        void RecordLoginProblem(string message)
+        {
+            ShellSettings settings = store.Load();
+            MiyousheStatus status = settings.Miyoushe;
+            status.LastResult = message;
+            status.LastOk = false;
+            status.LastAt = DateTimeOffset.Now;
+            store.Save(settings);
+        }
+
+        // 插件那条路：窗只负责画码与轮询，凭证由插件经 HostCredentialBroker
+        // 写进同一个保险库（CreateCredentialAsync），所以这里不再存一次——
+        // 存第二次会把刚写进去的那份用同一个值覆盖一遍，白读一次盘。
+        void AcceptPluginLogin(Window? owner)
+        {
+            var qr = (IQrLoginSource)runner.Backend;
+            PluginQrLoginWindow.PluginLoginResult result = PluginQrLoginWindow.Show(owner, qr);
+
+            if (result.Handle == null)
+            {
+                RecordLoginProblem(result.Reason.Length > 0 ? result.Reason : "这次没登上。");
+                Repaint();
+                return;
+            }
+
+            // 昵称：插件那边问一次；问不到就用库里那份（扫码回包本身带昵称）。
+            MiyousheCredential? saved = vault.Load();
+            string nickname = saved?.Nickname ?? "";
+
+            if (saved == null || !saved.CanSign)
+            {
+                RecordLoginProblem("登录窗口说成了，但保险库里没有凭证。再点一次扫码登录。");
+                Repaint();
+                return;
+            }
+
+            RecordLogin(nickname);
+            Repaint();
+        }
 
         // ===== 签到 =====
         sign.Click += async (_, _) =>

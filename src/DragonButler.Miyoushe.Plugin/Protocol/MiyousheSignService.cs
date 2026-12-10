@@ -34,13 +34,14 @@ public static class MiyousheSignService
         Func<MiyousheCredential, Task>? onSaved,
         CancellationToken token)
     {
-        if (cred == null || !cred.HasCookie)
+        if (cred == null || !cred.CanSign)
             return SignOutcome.Login("还没登录米游社。");
 
         bool refreshed = false;
 
-        // 步骤 2：续期。
-        if (cred.CanRefresh)
+        // 步骤 2：续期。手上连 cookie_token 都没有时不去续——2026-12-10 实测那种情况
+        // 十条换法一律 -464，续一次要白等十轮请求，签到还等着；直接拿 stoken 去试更快。
+        if (cred.CanRefresh && cred.HasCookie)
         {
             var (ok, fresh, why) = await MiyousheApi.RefreshCookieTokenAsync(cred, token).ConfigureAwait(false);
             if (ok && fresh.Length > 0)

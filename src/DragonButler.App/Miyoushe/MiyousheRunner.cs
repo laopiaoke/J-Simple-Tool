@@ -80,6 +80,12 @@ internal sealed class MiyousheRunner : IDisposable
     /// <summary>这一趟是谁在签。界面照实显示，不替用户猜。</summary>
     public string Source => _backend.Source;
 
+    /// <summary>
+    /// 底下的实现。界面用它判断「扫码这条路能不能走插件」——
+    /// 能走就走插件，不能走就用主程序里那个直连的登录窗。
+    /// </summary>
+    public IMiyousheBackend Backend => _backend;
+
     /// <summary>转起来。第一次睁眼时就会补签——用户装好、登录完不用等到第二天。</summary>
     public void Start()
     {
@@ -114,7 +120,7 @@ internal sealed class MiyousheRunner : IDisposable
             return;
         }
 
-        if (!MiyousheDaily.ShouldSign(settings.Miyoushe, cred is { HasCookie: true }, DateTimeOffset.Now))
+        if (!MiyousheDaily.ShouldSign(settings.Miyoushe, cred is { CanSign: true }, DateTimeOffset.Now))
             return;
 
         await SignOnceAsync().ConfigureAwait(true);

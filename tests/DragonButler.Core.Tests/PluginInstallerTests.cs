@@ -246,6 +246,70 @@ public sealed class PluginInstallerTests : IDisposable
         Assert.Empty(new PluginInstaller(_root, null, publicKeyHex).ListInstalled());
     }
 
+    /// <summary>
+    /// 用带宿主的安装器装一个要凭证的插件，装完那一刻它手上就该有那只手。
+    ///
+    /// <para>
+    /// <b>这条钉的是一个真出过的 bug</b>：主程序构造 <see cref="PluginInstaller"/> 时只传了
+    /// root、没传 <see cref="IPluginHostServices"/>，插件装上之后 <c>Host</c> 是 null，
+    /// 扫码拿到码也存不下凭证——界面上说「登录好了」，保险库里空的。
+    /// 装得上与用得了是两件事，这条用例管后半件。
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void 带宿主装进去的插件当场就能拿到宿主()
+    {
+        byte[] seed = Enumerable.Range(1, Ed25519.SeedSize).Select(i => (byte)i).ToArray();
+        string publicKeyHex = Ed25519.ToHex(Ed25519.PublicKeyFromSeed(seed));
+
+        byte[] package = WritePackage(
+            "hostplug", "1.0.0", out string path, typeof(HostBoundFakePlugin).FullName);
+        string sha = PluginGate.Sha256Hex(package);
+        File.WriteAllText(path + ".sha256", sha);
+        File.WriteAllBytes(
+            path + PluginGate.SignatureSuffix,
+            Ed25519.Sign(seed, PluginGate.SignaturePayload("hostplug", "1.0.0", sha)));
+
+        PluginInstallResult r = new PluginInstaller(_root, NoopHost.Instance, publicKeyHex).InstallFrom(path);
+
+        Assert.True(r.Installed, r.Reason);
+
+        InstalledPlugin row = Assert.Single(new PluginInstaller(_root, NoopHost.Instance, publicKeyHex).ListInstalled());
+        Assert.True(row.Usable, row.Problem);
+
+        // ALC 里的类型身份与测试程序集里那个不是同一个，所以用反射读属性，不做 IsType。
+        object? host = row.Plugin!.GetType().GetProperty("Host")?.GetValue(row.Plugin);
+        Assert.Same(NoopHost.Instance, host);
+        Assert.Equal(1, row.Plugin.GetType().GetProperty("BindCount")?.GetValue(row.Plugin));
+    }
+
+    /// <summary>
+    /// 反面：没传宿主时装得上，但那只手是空的。
+    /// 「我没要凭证」不该变成装不上的理由，也不该变成「悄悄给了一个没有宿主的实例」。
+    /// </summary>
+    [Fact]
+    public void 不带宿主装进去时插件手上是空的但照样能装()
+    {
+        byte[] seed = Enumerable.Range(1, Ed25519.SeedSize).Select(i => (byte)i).ToArray();
+        string publicKeyHex = Ed25519.ToHex(Ed25519.PublicKeyFromSeed(seed));
+
+        byte[] package = WritePackage(
+            "hostplug", "1.0.0", out string path, typeof(HostBoundFakePlugin).FullName);
+        string sha = PluginGate.Sha256Hex(package);
+        File.WriteAllText(path + ".sha256", sha);
+        File.WriteAllBytes(
+            path + PluginGate.SignatureSuffix,
+            Ed25519.Sign(seed, PluginGate.SignaturePayload("hostplug", "1.0.0", sha)));
+
+        PluginInstallResult r = new PluginInstaller(_root, null, publicKeyHex).InstallFrom(path);
+
+        Assert.True(r.Installed, r.Reason);
+
+        InstalledPlugin row = Assert.Single(new PluginInstaller(_root, null, publicKeyHex).ListInstalled());
+        Assert.True(row.Usable, row.Problem);
+        Assert.Null(row.Plugin!.GetType().GetProperty("Host")?.GetValue(row.Plugin));
+    }
+
     [Fact]
     public void 用产品内置公钥验临时私钥签的包必须被拒()
     {
@@ -314,7 +378,7 @@ public sealed class PluginInstallerTests : IDisposable
     // ───────────────────── 辅助 ─────────────────────
 
     /// <summary>在临时目录里造一个包（只有 zip，不带哈希与签名），返回字节并把路径抛出来。</summary>
-    private byte[] WritePackage(string name, string version, out string file)
+    private byte[] WritePackage(string name, string version, out string file, string? entryType = null)
     {
         byte[] dll = File.ReadAllBytes(typeof(PluginInstallerTests).Assembly.Location);
         using var ms = new MemoryStream();
@@ -332,7 +396,7 @@ public sealed class PluginInstallerTests : IDisposable
               "version": "{{version}}",
               "contractVersion": "{{ContractVersion.Current}}",
               "entryAssembly": "{{entryName}}",
-              "entryType": "{{typeof(FakePlugin).FullName}}",
+              "entryType": "{{entryType ?? typeof(FakePlugin).FullName}}",
               "sha256": "{{PluginGate.Sha256Hex(dll)}}"
             }
             """);
