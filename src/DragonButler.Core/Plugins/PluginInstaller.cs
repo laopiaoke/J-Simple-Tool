@@ -188,6 +188,11 @@ public sealed class PluginInstaller
         foreach (string dir in Directory.GetDirectories(_root))
         {
             string name = Path.GetFileName(dir);
+
+            // 点开头的是主程序自己的内部目录（下载暂存 .downloads、安装中的 *.installing
+            // 也被改写成了点前缀），不是用户装的插件。把它们列出来会变成一行
+            // 「装上了但用不了：目录里没有 zip 包」，纯属吓人。
+            if (name.StartsWith(".", StringComparison.Ordinal)) continue;
             if (name.EndsWith(".installing", StringComparison.Ordinal)) continue;
 
             string? zip = Directory.EnumerateFiles(dir, "*.zip").FirstOrDefault();

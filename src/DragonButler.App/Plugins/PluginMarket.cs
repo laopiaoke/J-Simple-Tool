@@ -205,6 +205,9 @@ internal static class PluginMarket
             finally
             {
                 DeleteQuietly(staging);
+
+                // 暂存目录本身也收掉：它在插件根下，留着会让「打开插件目录」多出一个空文件夹。
+                DeleteQuietly(Path.Combine(installer.Root, DownloadFolder));
                 busy = false;
                 button.IsEnabled = true;
             }
