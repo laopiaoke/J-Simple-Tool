@@ -144,9 +144,21 @@ internal sealed class MiyousheQrSession : LoginQrSession
             };
 
             // 必须带上扫码那一次的 device_id：换一个服务端就把请求当成另一台设备（-464 / -3503）。
-            (bool ok, string fresh, string why) =
-                await Protocol.MiyousheApi.RefreshCookieTokenAsync(credential, ct, _session?.DeviceId)
-                    .ConfigureAwait(false);
+            //
+            // 两条路，顺序写在 MiyousheTokenExchange 里：先 passport（一次），
+            // 不行再走老路（版本阶梯）。实验 A 证明 passport 对死 stoken 会如实回 -100
+            // ——那条信息比老路的 -464 有用得多，所以先问它。
+            Protocol.MiyousheTokenExchange.Outcome exchange =
+                await Protocol.MiyousheTokenExchange.AcquireAsync(
+                    credential,
+                    _session?.DeviceId,
+                    Protocol.MiyoushePassportExchange.ExchangeAsync,
+                    Protocol.MiyousheApi.RefreshCookieTokenAsync,
+                    ct).ConfigureAwait(false);
+
+            string fresh = exchange.Token;
+            string why = exchange.Note;
+            bool ok = exchange.Via != Protocol.MiyousheTokenExchange.Route.None;
 
             if (!ok || fresh.Length == 0)
             {

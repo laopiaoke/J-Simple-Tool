@@ -276,6 +276,69 @@ got_token= False（长度 0，值不打印）
 
 ---
 
+## 4.4 BeginQrLogin 接线：换票改成「先 passport 后老路」（2026-12-10 16:43）
+
+### 4.4.1 改了什么
+
+扫码确认之后那段换票逻辑，原来只有老路一条（`MiyousheApi.RefreshCookieTokenAsync`，
+内部是版本阶梯 × 带不带 DS，十条）。实验 A 的结论是「同一份死 stoken，passport 会回
+`-100`，老路只会回 `-464`」，所以顺序反过来了：
+
+```
+确认扫码 → MiyousheTokenExchange.AcquireAsync
+             ├─ 一、passport（打一次，不做阶梯）
+             │    成了 → 直接用它
+             └─ 二、老路（版本阶梯，保持原样）
+                  成了 → 用它；没成 → 两条原因都带上，存 stoken 直签
+```
+
+落点：新增 `src/DragonButler.Miyoushe.Plugin/Protocol/MiyousheTokenExchange.cs`；
+`MiyousheQrSession.ConfirmedAsync` 里那段 `RefreshCookieTokenAsync` 调用换成这一层。
+**`MiyousheApi` / `MiyoushePassportExchange` / 版本阶梯一行没动**——这一轮改的是顺序与措辞，
+不是协议实现。
+
+### 4.4.2 为什么单独抽一层
+
+「先谁后谁、都在哪停、失败那句话里有什么」是策略，不是协议。抽出来之后这九件事都能在
+不联网的情况下钉住（`tests/DragonButler.Miyoushe.Plugin.Tests/TokenExchangeTests.cs`，9 条）：
+
+1. passport 成了就不再碰老路（用 `legacyTouched` 钉住「没碰」，不只看返回值）
+2. passport 失败才走老路
+3. 两条都失败时，`passport→-100（…）` 与老路的原因**同时在**那句话里
+4. 没有 stoken 时两条都不打，直接说清楚
+5. passport 抛异常不炸，退回老路
+6. 两条都抛异常时只返回一句人话，不抛
+7. **取消要原样抛出去**——被当成「换票失败」吞掉会让用户点取消之后还在等
+8. 扫码那一次的 `device_id` 要传下去
+9. 没传 `device_id` 就退回凭证里记的那个
+
+### 4.4.3 用户会看到什么变化
+
+| 情形 | 改之前 | 改之后 |
+|---|---|---|
+| 新扫的 stoken 有效 | 走十条阶梯，多半第一条就成 | 走 passport 一次就成，少九次请求 |
+| stoken 已失效 | 十条全 `-464`，提示「请使用最新版本产品」 | `-100 登录状态失效` + 老路的 `-464`，两句都给 |
+| 米游社改了 passport 端点 | — | passport 报错，老路照常兜住 |
+
+第二行是这次改动的实际价值：以前那句 `-464` 让人以为是版本问题，会去翻版本号；
+现在它先说实话。
+
+### 4.4.4 证据
+
+- 插件侧 20 条全通过（原 11 条 + 新增 9 条）
+- `verify.ps1 -Quick` 退出码 0：主工程 0 警告 0 错误 / 22 组功能断言 / Core 480 / 插件 20 / UIA 84 / 文件大小 OK / ZERO-SCROLL 三块都在
+- **本轮没有真机扫码**：扫码要用户拿手机扫，窗口按规矩得先预告，留到下一步
+
+### 4.4.5 停在这里没做的事
+
+- 没有删 `MiyousheApi.RefreshCookieTokenAsync` 的版本阶梯。它是老路的一部分，
+  现在还是兜底；等 Core 副本摘除、真签到跑通之后再谈收窄。
+- 没有把这个顺序写进 `MiyousheApi`——那两份是 Core/插件逐文件对应的拷贝，
+  只改插件侧那一份会让它们分叉。`MiyousheTokenExchange` 是插件侧独有的新文件，
+  不参与那份对应关系。
+
+---
+
 ## 五、三选一
 
 - **返工**：指出哪一条不对，我按原顺序重做。
