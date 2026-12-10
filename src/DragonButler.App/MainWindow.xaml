@@ -147,25 +147,8 @@
                     </StackPanel>
                 </Button>
 
-                    <!-- 插件卡（v2 / 插件化）：点开是插件目录与安装入口，
-                         装包要过完整性 → 签名 → 隔离三道闸门。 -->
-                    <Button x:Name="CardPlugin"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Plugin"
-                        AutomationProperties.Name="插件"
-                        Click="CardPlugin_Click">
-                    <StackPanel>
-                        <TextBlock Text="插件"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="装一个 zip，三道校验过了才装上"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
+                    <!-- 插件卡已按用户指令删除（2026-12-10）。插件后端（InstallFrom + 三层闸门
+                         + 在线目录）全留在 Core，等前端改版后由新界面接回。 -->
 
                     <!-- 设置卡 -->
                     <Button x:Name="CardSettings"

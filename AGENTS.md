@@ -25,8 +25,9 @@
 2. **v1 的唯一价值是教训库**：踩坑记录（时区钟面铁律、验收只认真机、效率模式不用 `SetParent`、`--no-verify` 禁用、BOM 补回、artifact 续传循环等）已被 v2 吸收的不再回头翻；未吸收但对 v2 适用的，核对后择要迁入本文件。
 3. **v2 功能准入**：每个新功能开工前必须先回答「这解决用户的什么真实需求」，写进该功能的计划文档**首行**。答不上、或理由是「顺手」「别人都有」「将来可能」的，停下报给用户拍板，不许直接开工。
 4. **v2 backlog（由提炼稿「7 项未完成」重定性）**：M3 推送通道、M4 极客门、关机守卫弹窗化（弹窗 + 三按钮 + 状态行）、早报三行、跟随系统主题、规则页横幅、`AfterRunActionService` 失败不拦关机（收尾时以决议为准，现在不动）。这 7 项按第 3 条逐个过筛后排进 v2 计划，**不按 M 路线图老顺序硬做**。
-5. **插件在线获取的三件未做**（2026-12-10 登记，`docs/reports/V2_PLUGIN_MARKET_REPORT.md` 末尾同名单）：离线 / 超时的重试按钮、把 8 MB 上限与被拦域名写进失败提示、插件卸载。**卸载排在整体改版之前**——改版会重排功能项，功能先补齐再换皮。
-6. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
+5. **插件面板视图层已删除（2026-12-10 用户指令，不违反外观冻结）**：`PluginPanel.cs` / `PluginMarket.cs` / `PluginPanelTests.cs` 三份删除，启动器 `CardPlugin` 卡与 `CardPlugin_Click` 一并删除。**删除系用户指令**——外观冻结管的是「不许自行打磨外观」，不管「用户点名要拆」。后端全留（`InstallFrom`、三层闸门、`plugin-catalog.log`、签名校验及其 52 条测试），它们是改版后新界面的接回点；二维码登录窗（475×468）不在删除范围。UIA 从 92 降到 84，**减少的 8 条全部来自被删的 `PluginPanelTests`**，逐条见 `docs/reports/V2_PLUGIN_MARKET_REPORT.md` 的「面板删除」一节。
+6. **插件在线获取的三件未做**（2026-12-10 登记，`docs/reports/V2_PLUGIN_MARKET_REPORT.md` 末尾同名单）：离线 / 超时的重试按钮、把 8 MB 上限与被拦域名写进失败提示、插件卸载。**卸载排在整体改版之前**——改版会重排功能项，功能先补齐再换皮。**注意**：面板已删，卸载的入口要等改版后新界面一起做，但 `PluginInstaller` 侧可以先把方法补上并测到位。
+7. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
 
 ## 前端整体改版（2026-12-10 立项，排所有任务之后）
 
@@ -120,7 +121,7 @@
 | 三层闸门 + 加载器 + 安装器 | `src/DragonButler.Core/Plugins/`（`PluginGate` / `PluginLoader` / `PluginInstaller` / `Ed25519` / `HostCredentialBroker`） | `PluginGateTests` 39 条 + `PluginInstallerTests` 22 条，实测 61 条全通过 |
 | 打包签名工具 | `tools/PluginSigner/`（**不进 solution**，是发布方手上的钳子） | `newkey` / `pack` / `verify` / `install` / `key` 五个命令；`pack` 打完用三道闸门自验，公钥对不上返回 4 |
 | 发布私钥 | 仓库外本机安全位置（**路径不入仓库**，见维护方本地文档） | 存在即成立；`PluginSigner key` 核对「私钥推出的公钥 = `PluginGate.BuiltInPublicKeyHex`」；加密离线备份与轮换流程见 `docs/plans/plugin-key-rotation.md` |
-| 主界面入口 | `src/DragonButler.App/MainWindow.xaml.cs:206` `Plugins.PluginPanel.Build(...)` | 界面元素 `Plugin_InstallButton` / `Plugin_OpenFolderButton` / `Plugin_RowStateText` 在 UIA 树里实测可见 |
+| 主界面入口 | **已删除**（2026-12-10 用户指令）。`src/DragonButler.App/Plugins/PluginPanel.cs`、`PluginMarket.cs`、`tests/DragonButler.App.UiTests/PluginPanelTests.cs` 三份已 `git rm`；启动器 `CardPlugin` 卡与 `CardPlugin_Click` 一并删除 | UIA `ShellTests.启动器_七个入口都在()` 证明入口不再出现；`启动器_没有演示卡_关于卡_插件卡()` 钉住「不许回来」 |
 | 米游社插件本体 | `src/DragonButler.Miyoushe.Plugin/`（`AssemblyName=Miyoushe.Plugin`，`Version 0.1.0`） | 打好 `plugin-miyoushe-0.1.0.zip`（36,704 B）真装进 `%LocalAppData%\DragonButler\v2\plugins\miyoushe`，米游社面板上出现 `签到由：插件 米游社 0.1.0` |
 | 成功路径测试 | `PluginInstallerTests.用对的私钥签的包能装上并且能列出来` | 临时密钥签、临时密钥验，装完去 `ListInstalled()` 找那一行；产品路径那条仍由 `没有真私钥时安装必然停在验签` 钉住 |
 
