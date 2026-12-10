@@ -38,13 +38,19 @@ public sealed partial class ShellTests
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700);
 
-    /// <summary>八个必须能点到的入口：五张卡 + 两个模式键 + 退出。少一个就等于那一档功能没有入口。</summary>
+    /// <summary>
+    /// 七个必须能点到的入口：四张卡 + 两个模式键 + 退出。少一个就等于那一栏功能没有入口。
+    ///
+    /// <para>
+    /// 插件卡 2026-12-10 按用户指令删除：面板视图层整层拆掉，插件后端全留在 Core。
+    /// 所以这里是四张卡，不是五张。
+    /// </para>
+    /// </summary>
     private static readonly string[] RequiredIds =
     {
         "Launcher_Card_Dragon",
         "Launcher_Card_Shift",
         "Launcher_Card_Miyoushe",
-        "Launcher_Card_Plugin",
         "Launcher_Card_Settings",
         "Launcher_ModeToggle_Efficiency",
         "Launcher_ModeToggle_Classic",
@@ -52,7 +58,7 @@ public sealed partial class ShellTests
     };
 
     [Fact]
-    public void 启动器_八个入口都在()
+    public void 启动器_七个入口都在()
     {
         using var shell = Shell.Launch();
         Window launcher = shell.Launcher;
@@ -64,7 +70,8 @@ public sealed partial class ShellTests
     }
 
     /// <summary>
-    /// 删掉的那几张卡不许偷偷回来：演示、真机、关于都不在启动器里了（关于搬进了设置页）。
+    /// 删掉的那几张卡不许偷偷回来：演示、真机、关于都不在启动器里了（关于搬进了设置页），
+    /// 插件卡 2026-12-10 按用户指令删除，同样不许回来。
     ///
     /// <para>
     /// 这条是给"删干净"留的证据。以后谁把卡片加回来，这里先红，
@@ -72,12 +79,12 @@ public sealed partial class ShellTests
     /// </para>
     /// </summary>
     [Fact]
-    public void 启动器_没有演示卡和关于卡()
+    public void 启动器_没有演示卡_关于卡_插件卡()
     {
         using var shell = Shell.Launch();
         Window launcher = shell.Launcher;
 
-        foreach (string gone in new[] { "Launcher_Card_Demo", "Launcher_Card_About", "Launcher_Card_RealRun" })
+        foreach (string gone in new[] { "Launcher_Card_Demo", "Launcher_Card_About", "Launcher_Card_RealRun", "Launcher_Card_Plugin" })
         {
             Assert.Null(FindOrNull(launcher, gone));
         }

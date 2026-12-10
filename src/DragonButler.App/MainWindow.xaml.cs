@@ -192,26 +192,6 @@ public partial class MainWindow : Window
     /// <summary>米游社那一屏的重画回调。窗口关掉后是 null。</summary>
     private Action? _miyousheRefresh;
 
-    /// <summary>
-    /// 插件：v2 还没有插件运行环境，所以这一屏只回答「规范在哪、现在能不能装」。
-    ///
-    /// <para>
-    /// 这一屏现在真的会扫插件目录、真的会装包。装的过程过三层闸门，
-    /// 卡在哪一道就把那一道的名字和原因显示出来，不包装成「安装失败，请重试」——
-    /// 后者会让用户反复重试一个永远不会过的包。
-    /// </para>
-    /// </summary>
-    private void CardPlugin_Click(object sender, RoutedEventArgs e)
-    {
-        UIElement body = Plugins.PluginPanel.Build(out Action refresh);
-        FeatureWindow window = _manager!.Open("plugin", "插件", body, "装插件要过三道校验，不过就不装。");
-        window.SetStatus("装插件要过三道校验，不过就不装。");
-
-        // 装完不自动重画已经来不及了：Repaint 在面板里自己调过。这里只保证
-        // 窗口重新打开时拿的是磁盘上的新状态，而不是上一次建的旧标签。
-        refresh();
-    }
-
     private void ModeEfficiency_Checked(object sender, RoutedEventArgs e)
     {
         if (_manager != null) _manager.Mode = LauncherMode.Efficiency;
