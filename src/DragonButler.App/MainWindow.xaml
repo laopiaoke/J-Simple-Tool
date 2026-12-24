@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="J的简单工具"
-        Width="320" Height="672"
-        MinWidth="280" MinHeight="360"
-        WindowStartupLocation="Manual"
+        Width="1000" Height="700"
+        MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="{DynamicResource WindowBgBrush}"
@@ -14,217 +14,286 @@
         AutomationProperties.AutomationId="Launcher_Window"
         AutomationProperties.Name="J的简单工具">
 
-    <!-- v2 / UI01：自己画标题栏。
-         用系统标题栏的话，窗口矩形右边有一圈约 10px 的非客户区是看不见的，
-         功能窗贴过来就会在接缝处露出一条壁纸——量下来物理 400 与 410 之间那 10px。
-         改成 WindowChrome 之后窗口矩形 = 内容矩形，两边接严。
-         CaptionHeight 与身份条等高，整条都能拖动。 -->
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="52"
-                            ResizeBorderThickness="4"
+        <shell:WindowChrome CaptionHeight="46"
+                            ResizeBorderThickness="6"
                             GlassFrameThickness="0"
                             CornerRadius="0"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <!-- v2 / U1：配色全部改成 DynamicResource。切主题时改的是画刷的 Color，
-         这些引用一直有效，整棵树自己重绘，不用重建界面。
-         圆角从 2 提到 8（卡片）/ 6（按钮、输入框），这是 U1 定下的体系。
-
-         关于左侧导航：这一轮没有加。任务书要求「导航项要么能用，要么不显示」，
-         而目前真正存在的页面只有这一屏卡片；设置与关于都是在 460×640 的功能窗里
-         展开的正文，塞进 320 宽的侧栏会全部挤成竖排。等「规则」「记录」两个页面
-         做出来再和导航一起上，不留点了没反应的图标。 -->
     <Border x:Name="Frame"
-            CornerRadius="10"
             BorderBrush="{DynamicResource CardBorderBrush}"
             BorderThickness="1"
             Background="{DynamicResource WindowBgBrush}">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="30" />
             </Grid.RowDefinitions>
 
-            <!-- 顶部：身份条。 -->
+            <!-- 顶部自绘标题栏 -->
             <Border Grid.Row="0"
-                    Height="52"
                     Background="{DynamicResource CardBgBrush}"
                     BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="0,0,0,1"
-                    Padding="14,0,14,0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource AccentBrush}">
-                        <TextBlock Text="J"
-                                   Foreground="{DynamicResource AccentTextBrush}"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                    </Border>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText"
-                                   Text="J的简单工具"
+                    Padding="14,0,8,0">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24"
+                                CornerRadius="6"
+                                Background="{DynamicResource AccentBrush}">
+                            <TextBlock Text="J"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentTextBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="J的简单工具"
+                                   Margin="10,0,0,0"
                                    FontSize="13"
                                    FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock x:Name="SubtitleText"
-                                   Text="点一张卡，开一扇窗"
-                                   FontSize="10"
-                                   Margin="0,1,0,0"
-                                   Foreground="{DynamicResource TextDimBrush}" />
+                        <TextBlock Margin="10,0,0,0"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextDimBrush}"
+                                   Text="自动帮你跑完一条龙，跑完告诉你结果" />
                     </StackPanel>
-                </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button x:Name="MinimizeButton"
+                                Content="—"
+                                Style="{StaticResource CaptionButton}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                Click="MinimizeButton_Click"
+                                AutomationProperties.AutomationId="Launcher_MinimizeButton"
+                                AutomationProperties.Name="最小化" />
+                        <Button x:Name="MaximizeButton"
+                                Content="□"
+                                Margin="2,0,0,0"
+                                Style="{StaticResource CaptionButton}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                Click="MaximizeButton_Click"
+                                AutomationProperties.AutomationId="Launcher_MaximizeButton"
+                                AutomationProperties.Name="最大化" />
+                        <Button x:Name="CloseButton"
+                                Content="✕"
+                                Margin="2,0,0,0"
+                                Style="{StaticResource CaptionButton}"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                Click="CloseButton_Click"
+                                AutomationProperties.AutomationId="Launcher_CloseButton"
+                                AutomationProperties.Name="关闭" />
+                    </StackPanel>
+                </Grid>
             </Border>
 
-            <!-- 中部：功能卡片区，可滚动。 -->
-            <ScrollViewer Grid.Row="1"
-                          x:Name="CardScroll"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          Padding="12,12,12,12">
-                <StackPanel x:Name="CardHost">
+            <!-- 主体：左一级导航 + 右页面区 -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="212" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                    <!-- 一条龙卡（v2 / M1）。放在第一张：它是这个软件存在的理由，
-                         其余都是围绕它转的。 -->
-                    <Button x:Name="CardDragon"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Dragon"
-                        AutomationProperties.Name="一条龙"
-                        Click="CardDragon_Click">
-                    <StackPanel>
-                        <TextBlock Text="一条龙"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="跑一趟，跑完告诉我结果"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
+                <Border Grid.Column="0"
+                        Background="{DynamicResource CardBgBrush}"
+                        BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                    <!-- 凯瑟琳值勤表（v2 / B2）：原来的「定时启动 + 排班表」，从一条龙窗里
-                         独立成一张卡。凯瑟琳是冒险家协会那个值守台后面的人——你几点来、
-                         她就在那儿，跟你几点跑是同一件事。 -->
-                    <Button x:Name="CardShift"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Shift"
-                        AutomationProperties.Name="凯瑟琳值勤表"
-                        Click="CardShift_Click">
-                    <StackPanel>
-                        <TextBlock Text="凯瑟琳值勤表"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="几点开跑、几点收工，排好就不用管"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
+                        <!-- 左栏顶部：当前运行摘要 -->
+                        <Border Grid.Row="0"
+                                Margin="12,12,12,8"
+                                Padding="12,10,12,10"
+                                CornerRadius="8"
+                                Background="{DynamicResource InsetBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="当前状态"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextDimBrush}" />
+                                <TextBlock x:Name="SideStatusText"
+                                           Text="还没开始跑"
+                                           Margin="0,4,0,0"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </StackPanel>
+                        </Border>
 
-                    <!-- 米游社（v2 / B1）：扫码登录 + 每日签到。功能实现在
-                         Miyoushe/MiyoushePanel.cs，接口层在 Core\Miyoushe\。 -->
-                    <Button x:Name="CardMiyoushe"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Miyoushe"
-                        AutomationProperties.Name="米游社"
-                        Click="CardMiyoushe_Click">
-                    <StackPanel>
-                        <TextBlock Text="米游社"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="扫码登录，每天自己签一次"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
+                        <!-- 五个一级导航：Button 类型保证 UIA Invoke 与鼠标点击一致可用 -->
+                        <StackPanel Grid.Row="1" Margin="0,4,0,0">
+                            <Button x:Name="NavTonight"
+                                    Style="{StaticResource NavItem}"
+                                    Height="52"
+                                    Tag="Selected"
+                                    Click="NavTonight_Click"
+                                    AutomationProperties.AutomationId="Launcher_Card_Dragon"
+                                    AutomationProperties.Name="今晚">
+                                <StackPanel>
+                                    <TextBlock Text="今晚"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="一键开跑与跑完收尾"
+                                               FontSize="11"
+                                               Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </StackPanel>
+                            </Button>
 
-                    <!-- 插件卡已按用户指令删除（2026-12-10）。插件后端（InstallFrom + 三层闸门
-                         + 在线目录）全留在 Core，等前端改版后由新界面接回。 -->
+                            <Button x:Name="NavSchedule"
+                                    Style="{StaticResource NavItem}"
+                                    Height="52"
+                                    Click="NavSchedule_Click"
+                                    AutomationProperties.AutomationId="Launcher_Card_Shift"
+                                    AutomationProperties.Name="定时排班">
+                                <StackPanel>
+                                    <TextBlock Text="定时排班"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="几点自动开跑，不用守着"
+                                               FontSize="11"
+                                               Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </StackPanel>
+                            </Button>
 
-                    <!-- 设置卡 -->
-                    <Button x:Name="CardSettings"
-                        Style="{StaticResource LauncherCard}"
-                        AutomationProperties.AutomationId="Launcher_Card_Settings"
-                        AutomationProperties.Name="设置"
-                        Click="CardSettings_Click">
-                    <StackPanel>
-                        <TextBlock Text="设置"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="卡住多久算卡、窗口怎么摆、深浅色"
-                                   FontSize="11"
-                                   Margin="0,3,0,0"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextDimBrush}" />
-                    </StackPanel>
-                </Button>
+                            <Button x:Name="NavMiyoushe"
+                                    Style="{StaticResource NavItem}"
+                                    Height="52"
+                                    Click="NavMiyoushe_Click"
+                                    AutomationProperties.AutomationId="Launcher_Card_Miyoushe"
+                                    AutomationProperties.Name="米游社">
+                                <StackPanel>
+                                    <TextBlock Text="米游社"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="扫码登录与每日签到"
+                                               FontSize="11"
+                                               Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </StackPanel>
+                            </Button>
 
-                </StackPanel>
-            </ScrollViewer>
+                            <Button x:Name="NavRecords"
+                                    Style="{StaticResource NavItem}"
+                                    Height="52"
+                                    Click="NavRecords_Click"
+                                    AutomationProperties.AutomationId="Nav_Records"
+                                    AutomationProperties.Name="记录">
+                                <StackPanel>
+                                    <TextBlock Text="记录"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="跑没跑过，一眼能查"
+                                               FontSize="11"
+                                               Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </StackPanel>
+                            </Button>
 
-            <!-- 底部：窗口摆法 + 退出。
-                 v2 / E1：原来两个占半张卡宽度的「效率/经典」大胶囊，占掉整行还挤掉了列表高度。
-                 改成 QQ 那种小方块按键：只留一个字，悬停给一句人话，选中的那块亮着。-->
+                            <Button x:Name="NavSettings"
+                                    Style="{StaticResource NavItem}"
+                                    Height="52"
+                                    Click="NavSettings_Click"
+                                    AutomationProperties.AutomationId="Launcher_Card_Settings"
+                                    AutomationProperties.Name="设置">
+                                <StackPanel>
+                                    <TextBlock Text="设置"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="主题、开机自启、关于"
+                                               FontSize="11"
+                                               Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextDimBrush}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- 左栏底部：退出 -->
+                        <StackPanel Grid.Row="2" Margin="14,8,14,14">
+                            <Button x:Name="ExitButton"
+                                    Content="退出管家"
+                                    Height="32"
+                                    Style="{StaticResource PanelButton}"
+                                    FontSize="12"
+                                    Click="ExitButton_Click"
+                                    AutomationProperties.AutomationId="Launcher_ExitButton"
+                                    AutomationProperties.Name="退出" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 右侧：页标题 + 5 个常驻页面容器 -->
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            Padding="22,18,22,12"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="0,0,0,1">
+                        <StackPanel>
+                            <TextBlock x:Name="PageTitleText"
+                                       Text="今晚 · 一条龙"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="PageSubtitleText"
+                                       Text="点「开始跑」立即跑一趟；改了下面的开关，下一趟自动生效。"
+                                       Margin="0,4,0,0"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer x:Name="BodyScroll"
+                                  Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <Grid>
+                            <Grid x:Name="PageTonight" Margin="20,16,20,18" />
+                            <Grid x:Name="PageSchedule" Margin="20,16,20,18" Visibility="Collapsed" />
+                            <Grid x:Name="PageMiyoushe" Margin="20,16,20,18" Visibility="Collapsed" />
+                            <Grid x:Name="PageRecords" Margin="20,16,20,18" Visibility="Collapsed" />
+                            <Grid x:Name="PageSettings" Margin="20,16,20,18" Visibility="Collapsed" />
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+
+            <!-- 底部细状态行：只写当前页真实状态，不写静态口号 -->
             <Border Grid.Row="2"
                     Background="{DynamicResource AltCardBrush}"
                     BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="0,1,0,0"
-                    Padding="12,8,12,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Text="窗口摆法"
-                               FontSize="10"
-                               Foreground="{DynamicResource TextDimBrush}"
-                               VerticalAlignment="Center" />
-
-                    <RadioButton x:Name="ModeEfficiency"
-                                 Grid.Column="1"
-                                 Content="效"
-                                 Style="{StaticResource ModeMiniButton}"
-                                 GroupName="LauncherMode"
-                                 IsChecked="True"
-                                 Checked="ModeEfficiency_Checked"
-                                 ToolTip="效率模式：功能窗贴在启动器右边，拖启动器时一起走，挂机时省地方。"
-                                 AutomationProperties.AutomationId="Launcher_ModeToggle_Efficiency"
-                                 AutomationProperties.Name="效率模式"
-                                 AutomationProperties.HelpText="功能窗贴在启动器右边，拖启动器时一起走，挂机时省地方。" />
-                    <RadioButton x:Name="ModeClassic"
-                                 Grid.Column="2"
-                                 Content="经"
-                                 Style="{StaticResource ModeMiniButton}"
-                                 GroupName="LauncherMode"
-                                 Margin="4,0,0,0"
-                                 Checked="ModeClassic_Checked"
-                                 ToolTip="经典模式：每张卡各开一扇窗，各拖各的，想摆哪摆哪。"
-                                 AutomationProperties.AutomationId="Launcher_ModeToggle_Classic"
-                                 AutomationProperties.Name="经典模式"
-                                 AutomationProperties.HelpText="每张卡各开一扇窗，各拖各的，想摆哪摆哪。" />
-                    <Button x:Name="ExitButton"
-                            Grid.Column="3"
-                            Content="退出"
-                            Style="{StaticResource GhostBarButton}"
-                            MinWidth="52"
-                            Margin="8,0,0,0"
-                            Click="ExitButton_Click"
-                            AutomationProperties.AutomationId="Launcher_ExitButton"
-                            AutomationProperties.Name="退出" />
-                </Grid>
+                    Padding="14,0,14,0">
+                <TextBlock x:Name="StatusLabel"
+                           VerticalAlignment="Center"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextDimBrush}"
+                           TextTrimming="CharacterEllipsis" />
             </Border>
         </Grid>
     </Border>

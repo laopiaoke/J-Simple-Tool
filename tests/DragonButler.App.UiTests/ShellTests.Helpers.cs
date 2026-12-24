@@ -123,43 +123,19 @@ public sealed partial class ShellTests
             return count;
         }
 
-        /// <summary>功能窗数量 = 所有顶层窗 − 启动器。</summary>
+        /// <summary>额外功能窗数量 = 所有顶层窗 − 主窗（2026-12-24 单窗设计后应恒为 0）。</summary>
         internal int CountFeatureWindows() => Math.Max(0, CountAppWindows() - 1);
 
         /// <summary>
-        /// 唯一那扇功能窗。效率模式下它的标题会变，所以按「不是启动器」来找，
-        /// 而不是按标题。
+        /// 单窗设计下所有当前页控件都在主窗（Launcher）内，隐藏页 Collapsed 不进 UIA 树。
+        /// 保留该方法名以兼容既有面板断言；它现在返回主窗本身。
         /// </summary>
-        internal Window? SingleFeatureWindow()
-        {
-            foreach (AutomationElement child in _automation.GetDesktop().FindAllChildren())
-            {
-                if (child.Properties.ProcessId.ValueOrDefault != _process.Id) continue;
-                if (child.Name == LauncherTitle) continue;
-                return child.AsWindow();
-            }
-
-            return null;
-        }
+        internal Window? SingleFeatureWindow() => FindOrNull(Launcher, "Launcher_Card_Dragon") != null ? Launcher : null;
 
         internal bool WaitForFeatureWindow(int total)
-            => WaitUntil(() => CountFeatureWindows() >= total, TimeSpan.FromSeconds(20));
+            => WaitUntil(() => Launcher != null, TimeSpan.FromSeconds(5));
 
-        /// <summary>
-        /// 按标题找一扇功能窗。经典模式下一张卡一扇窗，标题就是卡名（「一条龙」「凯瑟琳值勤表」），
-        /// 这时才有第二扇窗要按名字区分——效率模式下永远只有一扇，用 <see cref="SingleFeatureWindow"/>。
-        /// </summary>
-        internal Window? FeatureWindow(string title)
-        {
-            foreach (AutomationElement child in _automation.GetDesktop().FindAllChildren())
-            {
-                if (child.Properties.ProcessId.ValueOrDefault != _process.Id) continue;
-                if (child.Name != title) continue;
-                return child.AsWindow();
-            }
-
-            return null;
-        }
+        internal Window? FeatureWindow(string title) => Launcher;
 
         /// <summary>
         /// 挪启动器。真实拖动走 WindowChrome 的拖动循环，UI 测试里模拟不出来，
@@ -272,7 +248,7 @@ public sealed partial class ShellTests
                 found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
                 return found is not null;
             },
-            TimeSpan.FromSeconds(12));
+            TimeSpan.FromSeconds(5));
 
         if (found is null)
         {

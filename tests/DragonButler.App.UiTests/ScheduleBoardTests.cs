@@ -53,14 +53,14 @@ public sealed partial class ShellTests
     }
 
     [Fact]
-    public void 排班表_内置那条在旁边那块改这里只显示()
+    public void 排班表_内置行在唯一表格里改时间且不能被单独删除()
     {
         using var shell = Shell.Launch();
         Window feature = OpenShift(shell);
 
-        // 内置的「每天定时跑一条龙」在表上看得见（用户要能确认它还在），
-        // 但这里不给输入框——同一个时间只允许一个地方改。
-        Assert.NotNull(FindOrNull(feature, "Shift_Time_" + RuleSeed.DailyRunId));
+        // 2026-12-24 用户拍板合并双头为一张表：内置行的时间框（Schedule_TimeBox）就在表里直接改，
+        // 内置行仍不给单独的行内改/删小按钮（防误删内置规则），自定义行才有。
+        Assert.NotNull(FindOrNull(feature, "Schedule_TimeBox"));
         Assert.Null(FindOrNull(feature, "Shift_Save_" + RuleSeed.DailyRunId));
         Assert.Null(FindOrNull(feature, "Shift_Delete_" + RuleSeed.DailyRunId));
     }
