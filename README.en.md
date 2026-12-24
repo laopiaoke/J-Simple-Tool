@@ -20,7 +20,7 @@ There is a single main window with 5 top-level items in the left sidebar. Clicki
 
 The brand accent is electric violet: `#7C3AED` on the dark theme and `#6D28D9` on the light theme, with white text on primary buttons. The selected sidebar item uses a soft violet background and a violet left bar. Dark mode is the default; change it under Settings with Dark, Light, or Follow Windows.
 
-![Tonight view](docs/proto/ui-v04-tonight.png)
+![Tonight view](https://media.githubusercontent.com/media/laopiaoke/J-Simple-Tool/main/docs/proto/ui-v04-tonight.png)
 
 ## Interactions
 
