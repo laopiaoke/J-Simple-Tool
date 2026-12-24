@@ -29,14 +29,11 @@
 6. **插件在线获取的三件未做**（2026-12-10 登记，`docs/reports/V2_PLUGIN_MARKET_REPORT.md` 末尾同名单）：离线 / 超时的重试按钮、把 8 MB 上限与被拦域名写进失败提示、插件卸载。**卸载排在整体改版之前**——改版会重排功能项，功能先补齐再换皮。**注意**：面板已删，卸载的入口要等改版后新界面一起做，但 `PluginInstaller` 侧可以先把方法补上并测到位。
 7. 本文件其余章节里凡写「v1 冻结期不动」「v1 三件遗留进 backlog」的，仅作历史记录保留，不构成待办。
 
-## 前端整体改版（2026-12-10 立项，排所有任务之后）
+## 前端整体改版（2026-12-10 立项 → 2026-12-24 已拍板落地）
 
-用户对 v2 现有界面的判断：**Win11 原生控件拼装风与 UI01 范式脱节**，插件调色板由 `PluginPanel` 逐个 `new` 原生控件拼成，和启动器/功能窗不是一路。
+**状态：已完成单窗扁平重做（2026-12-24）**。用户在真机审查报告（`docs/plans/V2_UI_UX_AUDIT_2026-12-24.md`）后拍板五项：① 方案 1 单主窗 + 左侧 5 项一级导航；② 「凯瑟琳值勤表」改名「定时排班」；③ 品牌主色改电光紫；④ 技术解释收进 `(?)`；⑤ 扫码改页内内嵌不弹窗。
 
-1. **现状冻结，不再打磨外观**。已被指出的违和点（插件面板外观）**不删功能、不删窗口、不逐个调样式**——现在改的每一处都会被改版推翻，等于白做。改动只允许落在功能与行为上。
-2. **立项形式**：外部设计师出 **4 版风格样张**，选型后统一切换。届时插件面板一并重做，**可能并进主界面**（不再单独开窗）。
-3. **排序**：前端改版排在**所有任务之后**。主线仍是米游社插件化（`BeginQrLogin` 接线 → Core 副本摘除 → 真签到验证），改版不许提前插队、不许以「顺手统一一下」的名义改任何界面文件。
-4. **报「外观不一致」不用修，登记即可**；报「功能不对」照常修。
+此前 2026-12-10 的「现状冻结、外部设计师 4 版样张、改版排在所有任务之后」限制**已被本次用户拍板解除**。落地验收与自查记录见 `docs/plans/V2_UI_REDESIGN_REPORT_2026-12-24.md`；后续界面改动以「UI 范式（唯一方向）」现行单窗规范与 `docs/plans/v2-ui-spec.md` 为准，不再回到窄长条功能窗范式。
 
 ## 米游社插件化（2026-12-09 拍板，架构红线，最高优先级）
 
@@ -121,7 +118,7 @@
 | 三层闸门 + 加载器 + 安装器 | `src/DragonButler.Core/Plugins/`（`PluginGate` / `PluginLoader` / `PluginInstaller` / `Ed25519` / `HostCredentialBroker`） | `PluginGateTests` 39 条 + `PluginInstallerTests` 22 条，实测 61 条全通过 |
 | 打包签名工具 | `tools/PluginSigner/`（**不进 solution**，是发布方手上的钳子） | `newkey` / `pack` / `verify` / `install` / `key` 五个命令；`pack` 打完用三道闸门自验，公钥对不上返回 4 |
 | 发布私钥 | 仓库外本机安全位置（**路径不入仓库**，见维护方本地文档） | 存在即成立；`PluginSigner key` 核对「私钥推出的公钥 = `PluginGate.BuiltInPublicKeyHex`」；加密离线备份与轮换流程见 `docs/plans/plugin-key-rotation.md` |
-| 主界面入口 | **已删除**（2026-12-10 用户指令）。`src/DragonButler.App/Plugins/PluginPanel.cs`、`PluginMarket.cs`、`tests/DragonButler.App.UiTests/PluginPanelTests.cs` 三份已 `git rm`；启动器 `CardPlugin` 卡与 `CardPlugin_Click` 一并删除 | UIA `ShellTests.启动器_七个入口都在()` 证明入口不再出现；`启动器_没有演示卡_关于卡_插件卡()` 钉住「不许回来」 |
+| 主界面入口 | **已删除**（2026-12-10 用户指令）。`src/DragonButler.App/Plugins/PluginPanel.cs`、`PluginMarket.cs`、`tests/DragonButler.App.UiTests/PluginPanelTests.cs` 三份已 `git rm`；启动器插件卡一并删除 | UIA `启动器_没有演示卡_关于卡_插件卡()` 钉住旧卡「不许回来」；2026-12-24 单窗化后入口为左侧 5 项一级导航，由 `主窗_五个一级导航与退出入口都在()` 钉住 |
 | 米游社插件本体 | `src/DragonButler.Miyoushe.Plugin/`（`AssemblyName=Miyoushe.Plugin`，`Version 0.1.0`） | 打好 `plugin-miyoushe-0.1.0.zip`（36,704 B）真装进 `%LocalAppData%\DragonButler\v2\plugins\miyoushe`，米游社面板上出现 `签到由：插件 米游社 0.1.0` |
 | 成功路径测试 | `PluginInstallerTests.用对的私钥签的包能装上并且能列出来` | 临时密钥签、临时密钥验，装完去 `ListInstalled()` 找那一行；产品路径那条仍由 `没有真私钥时安装必然停在验签` 钉住 |
 
@@ -150,7 +147,7 @@
 
 1. **关于页不写标语**：v2 关于页只写「功能说明 + 当前状态 + 版本号」，不放大字口号、不做仪式性文案（v2 / UI01b 定）。v1 的六句定稿文案原样留在 `docs/SOUL.md` 与 v1 代码里，**v1 冻结期不动**；v2 新工程不再引用它们。
 2. **开发顺序冻结**：M0 → UI01 → M1 → M2 → M3 → M4 → M5+，严禁跳序。原因写在任务书里：M3 是最高优先级补丁，但它依赖 M1 的判定链存在，跳过去做等于在沙地上盖楼。
-3. **效率模式 = 贴 Launcher 右侧 + 拖动跟随，不可关**（v2 / E1 定）。QQ 实测（`docs/plans/ui-reference-qq.md`）证明 QQ 自己是纯视觉对齐、不锁窗口；本项目按产品要求做跟随，但**不用 `SetParent`**（跨进程设父会把消息泵搅乱），用位置锚定 + 记住相对偏移每帧重建。曾经有过一个 `FollowLauncher` 开关能把跟随关掉，那让效率模式和经典模式变成同一个东西（「假模式」），该字段已从 `ShellSettings` 删除，不要再加回来。
+3. ~~**效率模式 = 贴 Launcher 右侧 + 拖动跟随，不可关**~~（v2 / E1 定，**2026-12-24 用户拍板方案 1 单窗扁平化后已废止**，见下节「UI 范式」：不再有多功能窗停泊与跟随）。
 4. **v1 三件遗留进 backlog，v1 冻结期一律不动**：4 处空 `catch` 是否加日志、插件行 `MaxWidth = 320` 是否放宽、主页收起态仍超 34px。这三条要等 v2 对应模块做到那里再一起处理。
 
 ### 规则系统（冻结，尚未实现）
@@ -168,7 +165,7 @@
 
 关机执行前 60 秒；大倒计时 + 动作说明 + 状态行（一条龙：已失败 / 仍在运行 / 已成功）；只有两个按钮 **[立即关机]**[取消今晚]；取消 = `shutdown /a`，只取消今晚，规则本身不动；每条规则带「执行前提醒 60 秒」开关，默认开。
 
-**现状**：v2 是 `src/DragonButler.App/M1/ShutdownPanel.cs` 的橙色横条（`barHead.Text = $"电脑将在 {left} 秒后关机"`），倒计时 `ShutdownCountdown`（默认 60 秒、`ClampSeconds` 限 1–600）、`shutdown /a` 撤销、`ShutdownJournal` 留痕都在，`MainWindow.Shutdown.cs` 把「关机」接到规则引擎的动作上。**三处与决议不一致**：① 是横条不是弹窗；② 唯一的按钮是「取消关机」，全库 0 处「立即关机」「取消今晚」；③ 决议要的状态行（一条龙已失败/仍在运行/已成功）没有，横条写的是关机动因。按决议改文案与加状态行属于待做项，改的时候同步改对应 UIA 断言。
+**现状（2026-12-24 更新）**：旧 `M1/ShutdownPanel.cs` 已删除；倒计时横条改为「今晚」首页顶部内嵌守卫横幅（`MainWindow.FinishRows.cs` 的 `BuildShutdownCompact`，含 `Shutdown_CountdownText`「电脑将在 X 秒后关机」、`Shutdown_CountdownWhy` 与主按钮 `Shutdown_Cancel`），平时 `Collapsed` 不进 UIA 树。倒计时 `ShutdownCountdown`（默认 60 秒）、`shutdown /a` 撤销、`ShutdownJournal` 留痕、`MainWindow.Rules.cs` → `StartShutdownCountdown` 接线均未变。与决议仍存的差异：按钮为「立即取消关机」单按钮（非「立即关机」「取消今晚」双按钮），状态行显示关机动因而非三态运行结论——属待产品确认项。
 
 ### 去重与失败
 
@@ -189,21 +186,15 @@ v2 新工程不引用这些句子：关于页在 v2 / UI01b 里已改成「功�
 
 ## UI 范式（唯一方向，不得漂移）
 
-整体走 **PC QQ 风格**：窄长条 Launcher（常驻）+ 独立功能窗口（点卡片弹出）。
+**现行唯一范式（2026-12-24 用户拍板方案 1，替代旧窄长条双模式）**：**单主窗 + 左侧一级扁平导航**，不要二级窗口，不要二级/三级菜单。
 
-| 模式 | 形态 |
-|---|---|
-| 效率模式 | 功能窗 / 被托管本体停泊于长条右侧，连成一体（类 QQ NT 双栏） |
-| 经典模式 | 长条与功能窗各自独立悬浮，用户自由摆放 |
-| 切换 | 启动器底部那两个小方块按键（`[效]` `[经]`）；选择持久化；重启后按上次模式打开 |
+- **5 个一级导航**：`今晚`（默认首页，含蓝色「开始跑」主按钮与跑完收尾开关）/ `定时排班`（原「凯瑟琳值勤表」已改名，合并为唯一一张排班表）/ `米游社`（含自动签到真开关 + **页内内嵌扫码**）/ `记录`（合并运行、喊人、定时三类留痕）/ `设置`（主题、自启、卡住判据、关于与版本）。
+- **窗口数量恒为 1**：`FeatureWindow` / `WindowManager` 已删除；5 个页面容器在主窗内**只建一次常驻**，切导航只切 `Visibility` 与当前页刷新回调，不重建控件、不丢状态。
+- **业务 0 模态弹窗**：扫码登录用 `Miyoushe/InlineQrPanel.cs` 在米游社页内展示二维码与轮询（切页不中断），不再 `ShowDialog` 锁死主窗。
+- **组件强制统一**：开关一律用 `UiKit.ToggleRow`（底层 `ToggleSwitch` 滑块样式 + 左文右开关，禁止裸 `new CheckBox` 白勾框、禁止标题写两遍）；输入框一律 `UiKit.Input`（`InputBox` 样式）；技术排障说明（CPU、看门狗、日志行标志）收进 `(?)` 悬停（`UiKit.InfoBadge`）。
+- **品牌主色**：电光紫（Violet）——深色 `#7C3AED` / 浅色 `#6D28D9`，按钮统一白字；弱文字深色 `#A8A8A8`、浅色 `#5B6472`（对比度 ≥ 4.5:1，由 `FlatDesignTests` 钉住）。
 
-参考谱系：米家（设备卡片 + 一键操作）/ iOS 快捷指令（自动化 + 留痕）/ Win11 设置页（分组 + 渐进式披露）/ PC QQ NT（长条 + 双栏，**本范式母本**）。
-
-**参考真机**：本机 QQ。UI 细节一律以真机实测参数为准，禁止凭想象填数值。本机已装 QQNT（`HKCU\Software\Tencent\QQNT` 存在），但 `QQ.exe` 不在两个标准路径下，**第一次要用时先按实际安装位置定位并记下来**，别假设路径。
-
-**禁做**：手势交互、全屏沉浸、内容消费型 App 的任何范式、启动动画。
-
-**现状**（v2，2026-12-04 实测）：窄长条 Launcher 已落地，`src/DragonButler.App/MainWindow.xaml` `Width="320" Height="672" MinWidth="280" MinHeight="360"`、`WindowChrome CaptionHeight="52"`；效率/经典双模式在 `ShellSettings.Mode`（`LauncherMode.Efficiency` 为默认），界面单选在 `MainWindow.xaml` 的「效率」/「经典」两个单选钮，`WindowManager.Mode` 负责停泊与跟随，选择落设置文件。v1 的 `Dragon Butler/` 仍是单窗 1080×720 四页签布局，冻结期不动。
+**历史注脚（已废止）**：2026-12-04 至 2026-12-24 之间曾走「PC QQ 窄长条 Launcher（320×672）+ 独立功能窗 + 效率/经典双模式」，经 2026-12-24 真机审查（`docs/plans/V2_UI_UX_AUDIT_2026-12-24.md`）后用户拍板废除。`ShellSettings.Mode` 枚举仍保留在 Core 用于读老配置兼容，但界面不再提供切换入口、始终单窗运行。v1 的 `Dragon Butler/` 仍是单窗 1080×720 四页签布局，纪念区不动。
 
 ## 所见即所得合规（UI/行为任务一票否决级）
 

@@ -54,7 +54,7 @@ public partial class MainWindow
             if (record.Started) RememberFired(record.RuleId, record.At);
 
             _scheduleRefresh?.Invoke();
-            _scheduleBoardRefresh?.Invoke();
+            _schedulePageRefresh?.Invoke();
         };
 
         return _rules;

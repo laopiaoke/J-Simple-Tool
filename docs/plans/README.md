@@ -21,3 +21,5 @@
 | [`v2-p1-miyoushe-plugin-appendix.md`](v2-p1-miyoushe-plugin-appendix.md) | 上文的配套附录：8 项修缮清单（含补丁全文）、19.5 h 工作量分解、证据索引与可重跑命令 |
 | [`miyoushe-core-removal.md`](miyoushe-core-removal.md) | Core 侧米游社协议副本摘除计划：逐文件处置、测试迁移去向、归零判据与真机验证；**计划，未开工** |
 | [`mihoyo-token-exchange-research.md`](mihoyo-token-exchange-research.md) | 换票失败（-464）调研：三个 MIT 参考仓库的端点/盐/头比对、已排除项、三档最小验证实验提案与三条候选路线排序；**只调研，不改代码** |
+| [`V2_UI_UX_AUDIT_2026-12-24.md`](V2_UI_UX_AUDIT_2026-12-24.md) | v2 前端审美与菜单层级真机审查：13 张带标注截图、对比度实测、组件库未接入根因、两套扁平化重做方案与拍板项 |
+| [`V2_UI_REDESIGN_REPORT_2026-12-24.md`](V2_UI_REDESIGN_REPORT_2026-12-24.md) | 单窗扁平重做落地报告：五项拍板对照、内嵌扫码、电光紫品牌色、88 条 UIA 结果、DPI 实测与自我修复日志 |

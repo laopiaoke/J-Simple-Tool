@@ -1,12 +1,6 @@
 <Application x:Class="DragonButler.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- v2 / R4锛氬幓鎺変簡 StartupUri銆傚師鍥犳槸 App 鐜板湪瑕佸湪寤虹獥涔嬪墠鍏堢湅鍛戒护琛屸€斺€?         甯﹂潤闊崇湅闂ㄧ嫍閭ｄ釜寮€鍏虫椂瀹冩牴鏈笉寤虹獥锛堥偅鏄竴涓笉闇茶劯鐨勫畧鎶よ繘绋嬶級銆?         鐣欑潃涓€鎵囬殣寮忕獥浼氬湪鐪嬮棬鐙楁ā寮忎笅闂竴涓嬨€備富绐楁敼鐢?App.OnStartup 鎵嬪姩寤恒€?         娉細XML 娉ㄩ噴閲屼笉鑳藉嚭鐜拌繛缁袱涓噺鍙凤紝鎵€浠ヨ繖閲屼笉鍐欓偅涓紑鍏崇殑瀛楅潰閲忥紝
-         鐪熸鐨勫父閲忓湪 App.xaml.cs 鐨?WatchdogSwitch 閲屻€?-->
-
-    <!-- v2 / U1锛氶厤鑹插叏閮ㄦ敼鎴?DynamicResource锛屾寚鍚?ThemePalette.RegisterResources 鎸傝繘鏉ョ殑閭ｆ壒鐢诲埛銆?         閭ｄ簺鐢诲埛瀹炰緥鍙缓涓€娆★紝鍒囦富棰樻椂鍙敼瀹冧滑鐨?Color锛屾墍浠ヨ繖閲屽啓 DynamicResource 涔嬪悗
-         涓婚涓€鍒囨崲鏁存５鏍戣嚜宸遍噸缁橈紝涓嶇敤閲嶅缓鎺т欢銆佷笉浼氫涪婊氬姩浣嶇疆鍜岃緭鍏ユ閲屾病鎻愪氦鐨勫瓧銆?         鍏蜂綋鑹插€间笌瀵规瘮搴﹁ docs/plans/v2-ui-spec.md銆?
-         鏍峰紡鏈韩鎷嗚繘浜?Theme/Buttons.xaml 涓?Theme/Controls.xaml 涓や釜璧勬簮瀛楀吀锛?         鍗曟枃浠?20 KB 鐨勯椄闂ㄥ湪閭ｉ噷鍗＄潃锛屼竴寮?28 KB 鐨?App.xaml 杩囦笉鍘汇€?-->
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

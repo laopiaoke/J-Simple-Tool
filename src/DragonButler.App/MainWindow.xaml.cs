@@ -1,229 +1,198 @@
 using System;
-using System.Diagnostics;
-using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using DragonButler.App.M1;
-using DragonButler.App.Theme;
 using DragonButler.Core;
-using DragonButler.Core.M1;
+using DragonButler.Core.Plugins;
 
 namespace DragonButler.App;
 
 /// <summary>
-/// v2 / UI01 的启动器。窄长条，点卡片开功能窗，底部切模式与退出。
-///
-/// <para>
-/// M0 留下的机制在这里继承：<see cref="FitToWorkArea"/> 让窄屏不越界。
-/// 卡片上没有必须单行显示的文字——关于页按正常 WPF 规则换行，
-/// 所以早年那套「逐级缩字号保单行」的做法已经不需要了。
-/// </para>
+/// 单主窗外壳（2026-12-24 用户拍板方案 1）：左侧 5 个一级导航 + 右侧常驻页面区。
+/// 5 个页面只建一次并常驻内存，切换只切 Visibility——不重建控件、不丢滚动位置、不丢刷新回调，
+/// 也不存在「功能窗」与「跨窗找开关」的多窗口跳转。
 /// </summary>
 public partial class MainWindow : Window
 {
     private readonly ShellSettingsStore _store;
-    private WindowManager? _manager;
 
-    /// <summary>米游社「每天自己签一次」的执行者。整窗只建一次，见 <see cref="EnsureMiyoushe"/>。</summary>
     private Miyoushe.MiyousheRunner? _miyoushe;
+    private Action? _miyousheRefresh;
+
+    private string _currentPage = "tonight";
+    private bool _cleanedUp;
+    private Action? _recordsRefresh;
+    private Action? _settingsPageRefresh;
+    private Action? _schedulePageRefresh;
 
     public MainWindow()
     {
         InitializeComponent();
 
         _store = new ShellSettingsStore(ShellSettingsStore.ResolvePath());
-        ShellSettings settings = _store.Load();
 
-        // 复选框与单选按钮的初始态必须与读回来的设置一致，
-        // 否则「重启后记得上次的选择」只是 UI 上看起来记得。
-        ModeEfficiency.IsChecked = settings.Mode == LauncherMode.Efficiency;
-        ModeClassic.IsChecked = settings.Mode == LauncherMode.Classic;
-
-        _manager = new WindowManager(this, _store, settings);
-
-        // 米游社的自动签到要在启动时就转起来：用户设了「每天自己签」，
-        // 结果要点开那一屏才开始算，等于没设。
+        // 先建好常驻运行对象（不跑就不会启动外部进程），再建 5 个页面。
         EnsureMiyoushe().Start();
+        EnsureSchedule();
+        EnsureBgiSession();
 
-        FitToWorkArea();
+        BuildPages();
 
-        ApplyDiagnosticSizeOverride();
+        ThemeServiceInitializedHook();
+        ApplyFittedSize();
+        ShowPage("tonight", resetScroll: false);
+
         UiDiagnostics.DumpAfterFirstFrame(this);
     }
 
-    /// <summary>
-    /// 只给排查用的尺寸覆盖：<c>DRAGONBUTLER_DIAG_SIZE=WxH</c>。
-    ///
-    /// <para>
-    /// 存在的理由：白屏只在这台机器的这个窗口尺寸上出现，要逐档排除
-    /// 「是尺寸触发的呈现问题」还是「XAML 本身的问题」，改一次 XAML 重编一次太慢。
-    /// 非诊断模式下这个方法直接返回，产品行为不受影响。
-    /// </para>
-    /// </summary>
-    private void ApplyDiagnosticSizeOverride()
+    private void ThemeServiceInitializedHook()
     {
-        if (!UiDiagnostics.Enabled) return;
+        Theme.ThemeService.Changed += _ => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            // 资源字典里的 Brush 副本会重挂，XAML DynamicResource 自刷；
+            // 代码里用 ThemePalette 画刷的页面因引用不变也自刷。
+        }));
+    }
 
-        string? spec = Environment.GetEnvironmentVariable("DRAGONBUTLER_DIAG_SIZE");
-        if (string.IsNullOrWhiteSpace(spec)) return;
-
-        string[] parts = spec.Split('x', 'X');
-        if (parts.Length != 2) return;
-        if (!double.TryParse(parts[0], out double w) || !double.TryParse(parts[1], out double h)) return;
-        if (w < 100 || h < 100) return;
-
-        MinWidth = 0;
-        MinHeight = 0;
+    private void ApplyFittedSize()
+    {
+        Rect work = SystemParameters.WorkArea;
+        double w = Math.Min(Width, Math.Max(MinWidth, work.Width - 64));
+        double h = Math.Min(Height, Math.Max(MinHeight, work.Height - 48));
         Width = w;
         Height = h;
+        Left = Math.Max(work.Left + 16, work.Left + (work.Width - w) / 2);
+        Top = Math.Max(work.Top + 12, work.Top + (work.Height - h) / 2);
     }
 
-    /// <summary>给测试与后续任务读的窗口管理器。</summary>
-    public WindowManager Manager => _manager!;
-
-    /// <summary>
-    /// 把窗口收进当前工作区。M0 的同名方法在这里沿用，只是窗口从
-    /// 880×440 变成了 320×672 的长条：越界的风险从「太宽」变成「太高」
-    /// （800×600 时 672 DIP 已经快顶满，任务栏一压就出界）。
-    /// </summary>
-    private void FitToWorkArea()
+    private void BuildPages()
     {
-        const double Margin = 16;
+        var tonight = BuildTonightPage();
+        PageTonight.Children.Add(tonight);
 
-        Rect work = SystemParameters.WorkArea;
-        double workW = work.Width - Margin * 2;
-        double workH = work.Height - Margin * 2;
-        if (workW <= 0 || workH <= 0) return;
+        var schedule = BuildSchedulePage();
+        PageSchedule.Children.Add(schedule);
 
-        if (Width > workW) Width = workW;
-        if (Height > workH) Height = workH;
+        Action mRefresh = () => { };
+        var miyoushe = Miyoushe.MiyoushePanel.Build(_store, EnsureMiyoushe(), out mRefresh, cancel => _inlineQrCancel = cancel);
+        _miyousheRefresh = mRefresh;
+        PageMiyoushe.Children.Add(miyoushe);
 
-        // 下限跟着降，否则缩到 752 又被 MinWidth 顶回去，成了空操作。
-        if (MinWidth > Width) MinWidth = Width;
-        if (MinHeight > Height) MinHeight = Height;
-
-        // 长条靠左站：QQ 的长条也从屏幕左侧起。夹进工作区，别贴到任务栏上。
-        Left = Math.Max(work.Left + Margin, work.Left + Margin);
-        Top = Math.Max(work.Top + Margin, work.Top + (work.Height - Height) / 2);
+        PageRecords.Children.Add(BuildRecordsPage());
+        PageSettings.Children.Add(BuildSettingsPage());
     }
 
-    private void CardSettings_Click(object sender, RoutedEventArgs e)
-        => _manager!.Open(
-            "settings",
-            "设置",
-            SettingsBody(),
-            "改完立刻生效，都存在你自己的设置文件里。");
-
-    /// <summary>
-    /// 米游社：扫码登录 + 每日签到（v2 / B1）。
-    ///
-    /// <para>
-    /// 这一屏的实现放在 <see cref="Miyoushe.MiyoushePanel"/>，接口层在
-    /// <c>DragonButler.Core.Miyoushe</c>，都不依赖启动器本身——将来整块搬去插件宿主
-    /// 不用重写。这里只负责把设置文件的出入口递进去。
-    /// </para>
-    /// </summary>
-    private void CardMiyoushe_Click(object sender, RoutedEventArgs e)
+    public void ShowPage(string page, bool resetScroll = true)
     {
-        // 刷新回调先声明成空：Open 之后才拿得到功能窗对象，状态行要等那之后才能挂上。
-        Action refresh = () => { };
-        UIElement body = Miyoushe.MiyoushePanel.Build(_store, EnsureMiyoushe(), out refresh);
-        FeatureWindow window = _manager!.Open("miyoushe", "米游社", body, "登录一次，之后每天自己签。");
+        if (_currentPage == "settings" && page != "settings") _settingsCommit?.Invoke();
+        _currentPage = page;
+        PageTonight.Visibility = page == "tonight" ? Visibility.Visible : Visibility.Collapsed;
+        PageSchedule.Visibility = page == "schedule" ? Visibility.Visible : Visibility.Collapsed;
+        PageMiyoushe.Visibility = page == "miyoushe" ? Visibility.Visible : Visibility.Collapsed;
+        PageRecords.Visibility = page == "records" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        // 自动签到签完要能刷到这一屏上。挂在这里而不是建窗口时：窗口关掉之后
-        // 这个回调仍然指向已经拆掉的控件，刷了也是白刷——所以窗口一关就摘掉。
-        _miyousheRefresh = refresh;
-        window.Closed += (_, _) => _miyousheRefresh = null;
+        NavTonight.Tag = page == "tonight" ? "Selected" : null;
+        NavSchedule.Tag = page == "schedule" ? "Selected" : null;
+        NavMiyoushe.Tag = page == "miyoushe" ? "Selected" : null;
+        NavRecords.Tag = page == "records" ? "Selected" : null;
+        NavSettings.Tag = page == "settings" ? "Selected" : null;
 
-        // 设置文件是「谁先读谁说了算」的单一真相：别的窗口改了米游社状态（比如一条龙跑完
-        // 顺手签了一次），这里再进来时得按最新的重画，不能拿第一次建出来的旧标签。
-        window.SetStatus("登录一次，之后每天自己签。");
-        refresh();
+        System.Windows.Automation.AutomationProperties.SetItemStatus(NavTonight, page == "tonight" ? "当前页" : "");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(NavSchedule, page == "schedule" ? "当前页" : "");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(NavMiyoushe, page == "miyoushe" ? "当前页" : "");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(NavRecords, page == "records" ? "当前页" : "");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(NavSettings, page == "settings" ? "当前页" : "");
+
+        switch (page)
+        {
+            case "tonight":
+                PageTitleText.Text = "今晚 · 一条龙";
+                PageSubtitleText.Text = "点「开始跑」立即跑一趟；改了右侧的开关，下一趟自动生效。";
+                _tonightRefresh?.Invoke();
+                break;
+            case "schedule":
+                PageTitleText.Text = "定时排班";
+                PageSubtitleText.Text = "几点开跑都列在这一张表里，一行一个班次。";
+                _schedulePageRefresh?.Invoke();
+                break;
+            case "miyoushe":
+                PageTitleText.Text = "米游社";
+                PageSubtitleText.Text = "扫码登录后开启每天自动签到；内嵌二维码不挡你干别的。";
+                _miyousheRefresh?.Invoke();
+                break;
+            case "records":
+                PageTitleText.Text = "记录";
+                PageSubtitleText.Text = "跑过几次、提醒过几次、定时跳过原因，都在这一页。";
+                _recordsRefresh?.Invoke();
+                break;
+            case "settings":
+                PageTitleText.Text = "设置";
+                PageSubtitleText.Text = "改完立即保存到本机设置文件，不用重启。";
+                _settingsPageRefresh?.Invoke();
+                break;
+        }
+
+        if (resetScroll) BodyScroll.ScrollToTop();
+        UpdateBottomStatus();
     }
 
-    /// <summary>
-    /// 拿到（必要时建出）米游社的执行者。
-    ///
-    /// <para>
-    /// 只在启动时建一次：界面与定时器共用同一个对象，否则「现在签一次」和自动签到
-    /// 会各自持有一份「正在跑」的闸，两边的请求撞在一起倒是小事，
-    /// 两次结果互相覆盖才是用户看得见的错。
-    /// </para>
-    /// </summary>
+    private void UpdateBottomStatus()
+    {
+        string run = _bgi != null && _bgi.IsRunning ? "一条龙正在运行" : "当前空闲";
+        string sched = _schedule != null && _schedule.Schedule.Enabled ? "每天定时已开" : "每天定时未开";
+        StatusLabel.Text = $"{run} · {sched} · 设置保存在本机";
+        SideStatusText.Text = _bgi != null && _bgi.IsRunning
+            ? "正在跑一条龙…"
+            : (_schedule != null ? _schedule.DescribeBuiltInNext() : "还没排班");
+    }
+
+    private void NavTonight_Click(object sender, RoutedEventArgs e) => ShowPage("tonight");
+    private void NavSchedule_Click(object sender, RoutedEventArgs e) => ShowPage("schedule");
+    private void NavMiyoushe_Click(object sender, RoutedEventArgs e) => ShowPage("miyoushe");
+    private void NavRecords_Click(object sender, RoutedEventArgs e) => ShowPage("records");
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+        => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+    private void ExitButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (!_cleanedUp)
+        {
+            _cleanedUp = true;
+            try { _inlineQrCancel?.Invoke(); } catch { }
+            try { _miyoushe?.Dispose(); } catch { }
+            try { _schedule?.Dispose(); } catch { }
+            try { _screen?.ReleaseOnExit(); } catch { }
+            try { _mute?.ReleaseOnExit(); } catch { }
+        }
+        base.OnClosed(e);
+    }
+
+    // 由 MiyoushePanel 注册的「收起内嵌扫码」动作（窗口关闭时一并停掉轮询会话）
+    private Action? _inlineQrCancel;
+
     private Miyoushe.MiyousheRunner EnsureMiyoushe()
     {
         if (_miyoushe != null) return _miyoushe;
-
         _miyoushe = new Miyoushe.MiyousheRunner(
             _store, new Core.Miyoushe.FileCredentialStore(), PickMiyousheBackend());
-        _miyoushe.Changed += () => _miyousheRefresh?.Invoke();
+        _miyoushe.Changed += () => Dispatcher.BeginInvoke(new Action(() => _miyousheRefresh?.Invoke()));
         return _miyoushe;
     }
 
-    /// <summary>
-    /// 选一条路去签：装了米游社插件就用插件，没装就退回迁移期的直连代码。
-    ///
-    /// <para>
-    /// <b>为什么退回而不是罢工</b>：插件包现在还没发（发布私钥不在仓库里），
-    /// 而卡片上「每天替你签一遍」的承诺已经对用户说出口了。退回一条能用的路，
-    /// 界面上把「现在是谁在签」写清楚（<see cref="Miyoushe.MiyousheRunner.Source"/>），
-    /// 用户不会误以为插件在跑。
-    /// </para>
-    ///
-    /// <para>
-    /// 装了插件但装坏了（三层闸门没过、有两个互相打架）时，<b>不退回</b>：
-    /// 用插件的人要知道插件坏了，悄悄退回直连会让坏插件永远没人发现。
-    /// 那种情况直接把原因交给 <c>PluginBrokenBackend</c>，界面上明写。
-    /// </para>
-    /// </summary>
     private static Miyoushe.IMiyousheBackend PickMiyousheBackend()
     {
-        // 宿主那只手必须在这里交进去：以前只传了 root，插件装上之后 _host 是 null，
-        // 扫码拿到码也存不下凭证——「登录」会一路走到「登录好了但保险库里没有凭证」。
-        // 装与用是两件事，但这里要的是「用」。
-        var broker = new Core.Plugins.HostCredentialBroker();
-        var installer = new Core.Plugins.PluginInstaller(
-            Core.Plugins.PluginInstaller.DefaultRoot, broker);
-
+        var broker = new HostCredentialBroker();
+        var installer = new PluginInstaller(PluginInstaller.DefaultRoot, broker);
         Miyoushe.PluginMiyousheBackend? plugin =
             Miyoushe.PluginMiyousheBackend.TryCreate(installer, broker, out _);
         if (plugin != null) return plugin;
-
         return new Miyoushe.DirectMiyousheBackend();
-    }
-
-    /// <summary>米游社那一屏的重画回调。窗口关掉后是 null。</summary>
-    private Action? _miyousheRefresh;
-
-    private void ModeEfficiency_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_manager != null) _manager.Mode = LauncherMode.Efficiency;
-    }
-
-    private void ModeClassic_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_manager != null) _manager.Mode = LauncherMode.Classic;
-    }
-
-    /// <summary>
-    /// 退出：先关掉所有功能窗，再关启动器。
-    ///
-    /// <para>
-    /// 顺序不能反。启动器是 <c>ShutdownMode</c> 的「最后一个窗口」，
-    /// 先关它会让消息循环在功能窗还开着的时候就停下来，那些窗变成
-    /// 没有消息泵的幽灵窗口——进程退不干净。
-    /// </para>
-    /// </summary>
-    private void ExitButton_Click(object sender, RoutedEventArgs e)
-    {
-        _manager?.CloseAll();
-
-        // v2 / R4：进程马上要没了。还在静音的话先把声音放回来——
-        // 关掉程序不等于一条龙结束，但「程序都没了、声音还静着」更没道理。
-        // v2 / R5：屏幕同理，而且顺序仍然是「先亮屏、再放声音」。
-        _screen?.ReleaseOnExit();
-        _mute?.ReleaseOnExit();
-        Close();
     }
 }

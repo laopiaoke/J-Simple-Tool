@@ -91,10 +91,10 @@ public sealed partial class UiSmokeTests
             // v2 / UI01b：关于改成「功能说明 + 当前状态 + 版本号」，不再是一句标语。
             // v2 / B2：关于从首页搬进设置页，找它得先进设置窗。
             // 断言只认「这两样都在」，不绑具体措辞——文案会随版本改，控件在不在不会。
-            AutomationElement state = Find(automation, process.Id, "设置", "About_StateText");
+            AutomationElement state = Find(window, "About_StateText");
             Assert.False(string.IsNullOrWhiteSpace(state.Name), "设置页「关于」的当前状态那一行是空的");
 
-            AutomationElement ver = Find(automation, process.Id, "设置", "About_VersionText");
+            AutomationElement ver = Find(window, "About_VersionText");
             Assert.Matches(@"^v\d+\.\d+", ver.Name);
 
             // 3) 真截图（带窗口镶边与任务栏）

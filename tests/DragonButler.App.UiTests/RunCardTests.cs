@@ -37,7 +37,7 @@ public sealed partial class ShellTests
         Assert.True(shell.WaitForFeatureWindow(total: 1), "点一条龙卡之后没有出现功能窗");
 
         Window feature = shell.SingleFeatureWindow()!;
-        Assert.Equal("一条龙", feature.Name);
+        Assert.Equal("今晚 · 一条龙", Find(feature, "PageTitleText").Name);
 
         foreach (string id in DragonCardIds)
         {
@@ -84,7 +84,7 @@ public sealed partial class ShellTests
         Assert.True(shell.WaitForFeatureWindow(total: 1), "点设置卡之后没有出现功能窗");
 
         Window feature = shell.SingleFeatureWindow()!;
-        Assert.Equal("设置", feature.Name);
+        Assert.Equal("设置", Find(feature, "PageTitleText").Name);
 
         TextBox box = Find(feature, "Settings_NoProgressMinutes").AsTextBox();
         Assert.Equal("10", box.Text);
@@ -149,34 +149,25 @@ public sealed partial class ShellTests
     private static string RuntimeKey(AutomationElement element)
         => string.Join(".", element.Properties.RuntimeId.Value);
 
-    [Fact]
-    public void 经典模式_同一张卡点第二次_内容真的换进去()
+        [Fact]
+    public void 单窗口_切走再切回_开关回调仍然写盘有效()
     {
-        using var shell = Shell.Launch(LauncherMode.Classic);
+        using var shell = Shell.Launch();
         Click(shell.Launcher, "Launcher_Card_Dragon");
-        Assert.True(shell.WaitForFeatureWindow(total: 1), "点一条龙卡之后没有出现功能窗");
+        Assert.True(shell.WaitForFeatureWindow(total: 1));
 
-        string first = RuntimeKey(Find(shell.SingleFeatureWindow()!, "Bgi_StateText"));
-
-        // 再点一次同一张卡：窗口数量不该变，但里面的控件必须换新。
-        //
-        // 这里必须「等到变化为止」，不能点完立刻读：UIA 的 Invoke 只是把点击投给 UI 线程，
-        // 读的时候那一拍可能还没处理完——单跑常常正好来得及，和别的用例混着跑就不一定了。
-        // 实测混跑时这条会偶发红，而产品其实是对的。
+        // 切到设置再切回今晚页（面板常驻不销毁），开关仍能写盘——证明回调没有失联。
+        Click(shell.Launcher, "Launcher_Card_Settings");
+        Thread.Sleep(Settle);
         Click(shell.Launcher, "Launcher_Card_Dragon");
-        Assert.True(shell.WaitForFeatureWindow(total: 1), "第二次点卡不该再开一扇窗");
+        Thread.Sleep(Settle);
 
-        string second = first;
-        bool swapped = WaitUntil(
-            () =>
-            {
-                AutomationElement? now = FindOrNull(shell.SingleFeatureWindow()!, "Bgi_StateText");
-                if (now is null) return false;
-                second = RuntimeKey(now);
-                return second != first;
-            },
-            TimeSpan.FromSeconds(8));
-
-        Assert.True(swapped, $"第二次点卡之后窗里的内容没有换新（一直是 {first}）");
+        Click(shell.Launcher, "Mute_Enabled");
+        Thread.Sleep(Settle);
+        bool toggledOff = new ShellSettingsStore(shell.SettingsPath).Load().MuteEnabled == false;
+        Click(shell.Launcher, "Mute_Enabled");
+        Thread.Sleep(Settle);
+        bool toggledOn = new ShellSettingsStore(shell.SettingsPath).Load().MuteEnabled == true;
+        Assert.True(toggledOff && toggledOn, "切页回来后静音开关回调失效，没有写进设置文件");
     }
 }
