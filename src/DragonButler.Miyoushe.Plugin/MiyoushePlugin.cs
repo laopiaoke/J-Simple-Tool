@@ -39,7 +39,7 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
     public string Version => PluginVersion;
 
     /// <summary>插件自己的版本号。改行为就加这个数，别动契约版本。</summary>
-    internal const string PluginVersion = "0.1.1";
+    internal const string PluginVersion = "0.1.2";
 
     /// <inheritdoc />
     public void Bind(IPluginHostServices host) => _host = host;
@@ -150,15 +150,19 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
         });
     }
 
-    /// <summary>把句柄换成一份明文凭证。没登录返回 null。</summary>
-    private async Task<MiyousheCredential?> LoadAsync(CredentialHandle handle, CancellationToken ct)
+    /// <summary>
+    /// 信封 → 明文凭证。**每个字段都要搬，尤其 <c>DeviceId</c>**。
+    ///
+    /// <para>
+    /// 2026-12-10 真机实测踩过：这里漏掉 <c>DeviceId</c>，签到请求的
+    /// <c>x-rpc-device_id</c> 就退化成按 cookie 算的固定串，和扫码那台设备对不上，
+    /// 米游社回 <c>-502</c>（「Something went wrong」）——看着像服务端抽风，
+    /// 其实是自己换了设备身份。抽成静态方法是为了让这条能被离线测试钉住。
+    /// </para>
+    /// </summary>
+    public static MiyousheCredential FromEnvelope(MiyousheCredentialEnvelope envelope)
     {
-        if (_host == null || handle == CredentialHandle.None) return null;
-
-        MiyousheCredentialEnvelope? envelope =
-            await _host.OpenCredentialAsync(handle, ct).ConfigureAwait(false);
-        if (envelope == null) return null;
-
+        ArgumentNullException.ThrowIfNull(envelope);
         return new MiyousheCredential
         {
             Cookie = envelope.Cookie,
@@ -166,11 +170,30 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
             Stuid = envelope.Stuid,
             Mid = envelope.Mid,
             Nickname = envelope.Nickname,
+            DeviceId = envelope.DeviceId,
             At = envelope.SavedAt,
         };
     }
 
-    /// <summary>回写刷新后的凭证。宿主没接住就算了——不回写只影响下次能不能续，不影响这次结果。</summary>
+    /// <summary>把句柄换成一份明文凭证。没登录返回 null。</summary>
+    private async Task<MiyousheCredential?> LoadAsync(CredentialHandle handle, CancellationToken ct)
+    {
+        if (_host == null || handle == CredentialHandle.None) return null;
+
+        MiyousheCredentialEnvelope? envelope =
+            await _host.OpenCredentialAsync(handle, ct).ConfigureAwait(false);
+
+        return envelope == null ? null : FromEnvelope(envelope);
+    }
+
+    /// <summary>
+    /// 回写刷新后的凭证。宿主没接住就算了——不回写只影响下次能不能续，不影响这次结果。
+    ///
+    /// <para>
+    /// <b>必须原样带上 <c>DeviceId</c></b>：漏掉它等于在回写时抹掉那台设备身份，
+    /// 下一次签到又会退回按 cookie 算的固定串（见 <see cref="FromEnvelope"/>）。
+    /// </para>
+    /// </summary>
     private async Task SaveAsync(CredentialHandle handle, MiyousheCredential cred, CancellationToken ct)
     {
         if (_host == null) return;
@@ -186,6 +209,7 @@ public sealed class MiyoushePlugin : IMiyoushePlugin, IHostBound
                     Stuid = cred.Stuid,
                     Mid = cred.Mid,
                     Nickname = cred.Nickname,
+                    DeviceId = cred.DeviceId,
                     SavedAt = cred.At,
                 },
                 ct).ConfigureAwait(false);
