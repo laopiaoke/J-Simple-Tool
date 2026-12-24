@@ -18,9 +18,9 @@ J的简单工具（`JSimpleTool`）是一个 Windows 桌面小工具：替你按
 | 记录 | 一条龙运行记录、喊人记录、定时与规则记录 | 回看出错、卡住、跑完和定时触发的情况 |
 | 设置 | 外观主题、开机自启、卡住判据分钟数、关于与版本 | 切换深浅色、开启开机自启、调整无进展判定时间 |
 
-![今晚首页](docs/proto/ui-v04-tonight.png)
+![今晚首页](https://media.githubusercontent.com/media/laopiaoke/J-Simple-Tool/main/docs/proto/ui-v04-tonight.png)
 
-![定时排班](docs/proto/ui-v04-schedule.png)
+![定时排班](https://media.githubusercontent.com/media/laopiaoke/J-Simple-Tool/main/docs/proto/ui-v04-schedule.png)
 
 ## 品牌色与主题
 
@@ -30,7 +30,7 @@ J的简单工具（`JSimpleTool`）是一个 Windows 桌面小工具：替你按
 - 当前选中的导航项使用淡紫底色加左侧紫色竖条，文字保持高对比度的主文字色。
 - 默认深色主题。点左侧「设置」，在「外观主题」里选「深色」「浅色」「跟随系统」，点完立即生效，不用重启。「跟随系统」在启动和窗口激活时按 Windows 当前深浅色对齐，如果 Windows 刚换色界面没跟上，切一下窗口或重开程序即可。
 
-![浅色设置页](docs/proto/ui-v04-settings-light.png)
+![浅色设置页](https://media.githubusercontent.com/media/laopiaoke/J-Simple-Tool/main/docs/proto/ui-v04-settings-light.png)
 
 ## 主要交互约定
 
