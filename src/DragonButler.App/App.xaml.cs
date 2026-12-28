@@ -114,9 +114,23 @@ public partial class App : Application
 
         ThemeService.Initialize(bootSettings);
 
+        // 驻留托盘后只有显式「退出」（托盘菜单退出或主窗退出管家按钮）才结束进程。
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
         var window = new MainWindow();
         MainWindow = window;
-        window.Show();
+
+        bool fromAutoStart = Array.Exists(e.Args, a => string.Equals(a, AutoStart.StartupArgument, StringComparison.OrdinalIgnoreCase));
+        if (fromAutoStart && bootSettings.AutoStartMinimizeToTray)
+        {
+            // 开机自启且用户开启了「开机自启时最小化到托盘」：只驻留托盘，不弹主窗口。
+            window.EnterTrayAtStartup();
+        }
+        else
+        {
+            // 未启用该选项、或用户手动双击启动（无 --autostart 参数）：正常显示主窗口。
+            window.Show();
+        }
 
         // 选了「跟随系统」的话，用户去 Windows 设置里改「应用模式」时要跟着变。
         try

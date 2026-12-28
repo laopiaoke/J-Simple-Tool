@@ -65,6 +65,8 @@ public partial class MainWindow
         // ── 卡 2：运行与本机 ──
         var runCard = UiKit.Card(out StackPanel runBody, "运行与本机");
         runBody.Children.Add(AutoStartPanel.Build(_store, out Action refreshAutoStart));
+        runBody.Children.Add(BuildMinimizeToTrayOption(out Action syncMinimizeTray));
+        _autoStartUiRefresh = refreshAutoStart;
         runBody.Children.Add(new Border { Style = (Style)FindResource("SectionDivider") });
 
         var stuckTitleRow = new StackPanel { Orientation = Orientation.Horizontal };
@@ -131,6 +133,7 @@ public partial class MainWindow
         _settingsPageRefresh = () =>
         {
             refreshAutoStart();
+            syncMinimizeTray();
             ShellSettings s = _store.Load();
             if (!threshold.IsKeyboardFocusWithin)
                 threshold.Text = ShellSettings.ClampNoProgressMinutes(s.NoProgressMinutes).ToString();
