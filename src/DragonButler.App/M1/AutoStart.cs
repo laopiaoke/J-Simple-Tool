@@ -32,6 +32,13 @@ internal static class AutoStart
     /// </remarks>
     internal const string ValueName = "DragonButler";
 
+    /// <summary>
+    /// 开机自启命令行参数。Windows 登录时由 Run 键拉起进程会带上它，手动双击 exe 不带它——
+    /// 程序据此区分「开机自启启动」（可按用户设置最小化到托盘）与「用户手动启动」（正常显示主窗）。
+    /// 该参数只决定窗口初始是否显示，绝不触发自动开跑或关机。
+    /// </summary>
+    internal const string StartupArgument = "--autostart";
+
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     /// <summary>
@@ -81,7 +88,7 @@ internal static class AutoStart
         try
         {
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true)!;
-            key.SetValue(ValueName, "\"" + executablePath + "\"", RegistryValueKind.String);
+            key.SetValue(ValueName, "\"" + executablePath + "\" " + StartupArgument, RegistryValueKind.String);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -119,11 +126,18 @@ internal static class AutoStart
     internal static string? Apply(bool enabled, string executablePath)
         => enabled ? Register(executablePath) : Unregister();
 
-    /// <summary>注册表里那一项是不是正指着这个程序。</summary>
+    /// <summary>注册表里那一项是不是正指着这个程序（兼容带 --autostart 参数与旧的无参数条目）。</summary>
     internal static bool IsRegisteredFor(string executablePath)
     {
         string? value = ReadRegistered();
         if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(executablePath)) return false;
-        return string.Equals(value.Trim().Trim('"'), executablePath, StringComparison.OrdinalIgnoreCase);
+        string trimmed = value.Trim();
+        string quoted = "\"" + executablePath + "\"";
+        if (trimmed.StartsWith(quoted, StringComparison.OrdinalIgnoreCase))
+        {
+            string rest = trimmed.Substring(quoted.Length).Trim();
+            return rest.Length == 0 || string.Equals(rest, StartupArgument, StringComparison.OrdinalIgnoreCase);
+        }
+        return string.Equals(trimmed.Trim('"'), executablePath, StringComparison.OrdinalIgnoreCase);
     }
 }

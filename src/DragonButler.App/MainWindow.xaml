@@ -89,6 +89,7 @@
                                 Style="{StaticResource CaptionButton}"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True"
                                 Click="CloseButton_Click"
+                                ToolTip="最小化到系统托盘（继续后台运行）"
                                 AutomationProperties.AutomationId="Launcher_CloseButton"
                                 AutomationProperties.Name="关闭" />
                     </StackPanel>
@@ -237,6 +238,7 @@
                                     Style="{StaticResource PanelButton}"
                                     FontSize="12"
                                     Click="ExitButton_Click"
+                                    ToolTip="退出程序（结束进程）"
                                     AutomationProperties.AutomationId="Launcher_ExitButton"
                                     AutomationProperties.Name="退出" />
                         </StackPanel>

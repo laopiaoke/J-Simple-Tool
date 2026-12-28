@@ -87,6 +87,12 @@ public sealed class ShellSettings
     public bool AutoStartEnabled { get; set; }
 
     /// <summary>
+    /// 通过开机自启启动时最小化到系统托盘（不显示主窗口）。
+    /// 默认关：自启后正常显示主窗。手动双击 exe 不带 --autostart 参数时永远正常显示主窗。
+    /// </summary>
+    public bool AutoStartMinimizeToTray { get; set; }
+
+    /// <summary>
     /// 一条龙结束后自动关机。
     ///
     /// <para>

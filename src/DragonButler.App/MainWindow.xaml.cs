@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         EnsureBgiSession();
 
         BuildPages();
+        InitializeTrayIcon();
 
         ThemeServiceInitializedHook();
         ApplyFittedSize();
@@ -158,10 +159,11 @@ public partial class MainWindow : Window
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
-    private void ExitButton_Click(object sender, RoutedEventArgs e) => Close();
+    private void ExitButton_Click(object sender, RoutedEventArgs e) => ExitApplication();
 
     protected override void OnClosed(EventArgs e)
     {
+        DisposeTrayIcon();
         if (!_cleanedUp)
         {
             _cleanedUp = true;
